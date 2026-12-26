@@ -119,6 +119,10 @@ public partial class Shell{
         try{
             remote=false;Go(0);
             if(!ScheduleUpdates().IsCompletedSuccessfully||requests!=1||updateLink?.Visibility!=Visibility.Visible)return false;
+            if(CanRestart(true,-1,false)||CanRestart(false,2,false)||CanRestart(false,-1,true)||!CanRestart(false,-1,false))return false;
+            ready=sample.Version;UpdateControls();
+            if(updateLink.Content as string!="Update ready")return false;
+            ready=null;UpdateControls();
             _=ScheduleUpdates();
             if(requests!=1)return false;
             OpenFromShortcut(()=>opens++);
@@ -144,7 +148,7 @@ public partial class Shell{
             return opens==5&&update==null&&updateStatus.StartsWith("Up to date");
         }finally{
             File.Delete(OptOutPath);
-            testFeed=null;update=null;fetching=false;updateScheduleStarted=false;
+            testFeed=null;update=null;ready=null;fetching=false;updateScheduleStarted=false;
             remote=originalRemote;settingsPage=previousPage;Go(0);
         }
     }
@@ -191,7 +195,7 @@ public partial class Shell{
             Category("Display & system");_=ButtonFor("Edit profile");
             Category("App data");_=ButtonFor("Reset data");
             Category("Updates");_=ButtonFor("Check now");
-            if(ButtonFor("Save installer").Visibility!=Visibility.Collapsed)return false;
+            if(ButtonFor("Restart MultiSeat").Visibility!=Visibility.Collapsed)return false;
             Category("Viewer");_=ButtonFor(windowOptions.AppAlerts?"Disable alerts":"Enable alerts");
             try{
                 if(LoadCleanup().Length!=0||CleanupNotice([])!="")return false;

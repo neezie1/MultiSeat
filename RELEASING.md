@@ -4,12 +4,18 @@ Use PowerShell 7 on Windows. The official feed is the latest published GitHub re
 
 1. Increment the three-part version in Studio.csproj and Installer.wxs together. Update the displayed diagnostics version and release notes. Use a fresh checkout, .NET 10 and WiX 5.0.2.
 2. Run ./Studio/Build.ps1. Check both self-tests, inspect the MSI payload and verify the shortcuts. Keep unrelated executables, profiles and personal data out of the repository.
-3. Copy the finished MSI into a separate release directory as MultiSeat-X.Y.Z-beta-x64.msi. Finalise all changes to the installer before signing the manifest.
-4. From the maintainer account run ./New-ReleaseManifest.ps1 -Installer <path-to-msi>. It reads the existing Windows CNG signing key and writes MultiSeat.json beside the MSI. Only the public key belongs in this repository. The manifest signature is separate from Windows Authenticode signing.
-5. Push the reviewed source. Create a GitHub draft release targeting the exact commit with the tag vX.Y.Z. Upload both the MSI and MultiSeat.json before publishing. Compare uploaded file digests against the local files. Publish the draft as Latest. GitHub prereleases are excluded from the latest download route.
+3. Copy the finished MSI into a separate release directory as MultiSeat-X.Y.Z-beta-x64.msi. Place the identical published MultiSeat.exe under Portable/ beside the MSI. Finalise all changes to the installer before signing the manifest.
+4. From the maintainer account run ./New-ReleaseManifest.ps1 -Installer <path-to-msi>. It reads the existing Windows CNG signing key and writes MultiSeat.json and MultiSeat-X.Y.Z.update beside the MSI. Only the public key belongs in this repository. The manifest signature is separate from Windows Authenticode signing.
+5. Push the reviewed source. Create a GitHub draft release targeting the exact commit with the tag vX.Y.Z. Upload the MSI, MultiSeat.json and MultiSeat-X.Y.Z.update before publishing. Compare uploaded file digests against the local files. Publish the draft as Latest. GitHub prereleases are excluded from the latest download route.
 6. Run the published MultiSeat.exe --verify-release and check the process exit code. Zero confirms the app downloaded and verified its public release without executing the installer.
 
 Keep a secure, encrypted backup of the signing key outside Git. Changing the public key prevents older clients from accepting new manifests unless a transition build was distributed first. Forks must replace both the repository address and the verification key, and use their own installer identity.
+
+## Automatic app updates from 1.11.6
+
+The installed version remains the bootstrap and Windows feature helper. Preserve argument, mutex and wake-event compatibility. The update file contains a four-byte little-endian header length, a signed JSON header and one gzip stream. Sign the uncompressed executable using the MultiSeat.App.v1 domain. Keep shipping the legacy MSI manifest. Changes requiring machine-wide installation need a separate installer upgrade.
+
+Run --verify-release from the published executable. It verifies the public MSI and compares the signed app payload with the running binary. Run --check to cover incorrect signatures, corrupted app content, oversized output, truncation and version mismatch.
 
 ## Release checks for 1.11.5
 

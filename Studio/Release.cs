@@ -17,8 +17,8 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
     internal const string PublicKey="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEglZ11FN2/eATfh182s2iH7iCOvH0kw1K0/8IG6YXmB4MgGiAU275X2DEn0izh1ueRfYNTsY/KjuAp0UJtitl8A==";
     internal string FileName=>$"MultiSeat-{Version}-beta-x64.msi";
     internal bool Newer=>System.Version.Parse(Version)>Current;
-    internal byte[] Payload()=>Encoding.UTF8.GetBytes(FormattableString.Invariant($"MultiSeat\n{Version}\n{Size}\n{Sha256}\n"));
-    internal static Release Parse(byte[] json,string verificationKey=PublicKey){
+    internal byte[] Payload(string domain="MultiSeat")=>Encoding.UTF8.GetBytes(FormattableString.Invariant($"{domain}\n{Version}\n{Size}\n{Sha256}\n"));
+    internal static Release Parse(byte[] json,string verificationKey=PublicKey,string domain="MultiSeat"){
         if(json.Length is 0 or >4096)throw new InvalidDataException();
         var data=JsonSerializer.Deserialize<Release>(json,new JsonSerializerOptions{
             AllowDuplicateProperties=false,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
@@ -28,7 +28,7 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
            Convert.ToHexString(Convert.FromHexString(data.Sha256))!=data.Sha256)throw new InvalidDataException();
         using var key=ECDsa.Create();
         key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(verificationKey),out _);
-        if(!key.VerifyData(data.Payload(),Convert.FromBase64String(data.Signature),HashAlgorithmName.SHA256))
+        if(!key.VerifyData(data.Payload(domain),Convert.FromBase64String(data.Signature),HashAlgorithmName.SHA256))
             throw new InvalidDataException();
         return data;
     }
@@ -36,7 +36,7 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
     internal static bool Allowed(Uri uri)=>uri.IsAbsoluteUri&&uri.Scheme=="https"&&uri.IsDefaultPort&&uri.UserInfo==""&&
         (uri.Host=="release-assets.githubusercontent.com"||
          uri.Host=="github.com"&&uri.AbsolutePath.StartsWith("/neezie1/MultiSeat/releases/",StringComparison.OrdinalIgnoreCase));
-    static async Task Fetch(string address,Stream destination,long limit,CancellationToken token){
+    internal static async Task Fetch(string address,Stream destination,long limit,CancellationToken token){
         Uri uri=new(address);
         for(int hop=0;hop<5;hop++){
             if(!Allowed(uri))throw new InvalidDataException();
@@ -83,6 +83,7 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
             using var stream=new FileStream(Path.Combine(Path.GetTempPath(),Path.GetRandomFileName()),FileMode.CreateNew,
                 FileAccess.ReadWrite,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.DeleteOnClose);
             await release.Download(stream,timeout.Token);
+            await AppUpdates.Probe(release.Version,timeout.Token);
             return 0;
         }catch{return 152;}
     }

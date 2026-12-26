@@ -14,12 +14,17 @@ public partial class Shell {
     string OptOutPath=>Path.Combine(dataFolder,"updates-off");
     Release? update;
     bool fetching;
+    string? ready;
+    CancellationTokenSource? automaticDownload;
     string updateStatus="Check GitHub for a newer version.";
     Button? updateLink;
     Action? updateDisplay;
     void ShowUpdates(){settingsPage=remote?3:4;Go(3);}
     void UpdateControls(){
-        if(updateLink!=null)updateLink.Visibility=update!=null?Visibility.Visible:Visibility.Collapsed;
+        if(updateLink!=null){
+            updateLink.Visibility=update!=null?Visibility.Visible:Visibility.Collapsed;
+            updateLink.Content=ready!=null?"Update ready":fetching?"Updating…":"Update available";
+        }
         updateDisplay?.Invoke();
     }
     bool updateScheduleStarted;
@@ -34,6 +39,7 @@ public partial class Shell {
         if(updateScheduleStarted)return;
         updateScheduleStarted=true;
         try{
+            if(production&&!remote)_=Task.Run(AppUpdates.Clean);
             await CheckForUpdate(automatic:true);
             // Desktop 2 checks on launch. Only the main dashboard owns the timer.
             if(remote||!production)return;
@@ -49,74 +55,72 @@ public partial class Shell {
         fetching=true;updateStatus="Checking GitHub…";UpdateControls();
         try{
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
+            if(automatic)automaticDownload=timeout;
             timeout.CancelAfter(TimeSpan.FromSeconds(18));
             var latest=production?await Release.Latest(timeout.Token):await testFeed!(timeout.Token);
-            if(updateLifetime.IsCancellationRequested)return;
+            timeout.Token.ThrowIfCancellationRequested();
             update=latest.Newer?latest:null;
-            updateStatus=update!=null?"Version "+latest.Version+" is available."+
-                (remote?" Save the installer on your main desktop.":""):
-                "Up to date. Checked at "+DateTime.Now.ToString("HH:mm:ss")+".";
+            if(update==null){
+                ready=null;
+                updateStatus="Up to date. Checked at "+DateTime.Now.ToString("HH:mm:ss")+".";
+            }else if(remote){
+                updateStatus="Version "+latest.Version+" available. Open the main dashboard to update.";
+            }else if(!production||!AppUpdates.Managed){
+                updateStatus="Version "+latest.Version+" available. Install MultiSeat from GitHub to enable automatic updates.";
+            }else{
+                if(ready!=latest.Version){
+                    ready=null;
+                    updateStatus="Downloading and verifying "+latest.Version+"…";UpdateControls();
+                    timeout.CancelAfter(TimeSpan.FromMinutes(8));
+                    await Task.Run(()=>AppUpdates.Stage(latest,timeout.Token),timeout.Token);
+                    ready=latest.Version;
+                }
+                updateStatus=ready+" ready. Applies next time MultiSeat starts.";
+            }
         }catch(Exception e){
-            updateStatus=e is HttpRequestException or OperationCanceledException?"GitHub is unavailable. Try again later.":"Update details could not be verified.";
-        }finally{fetching=false;UpdateControls();}
+            updateStatus=e is OperationCanceledException&&automatic&&File.Exists(OptOutPath)?"Automatic updates off.":
+                e is HttpRequestException or OperationCanceledException?"GitHub is unavailable. Try again later.":
+                e is IOException or UnauthorizedAccessException?"Couldn’t save the update. Check free space and retry.":
+                "Update verification failed. Kept the current version.";
+        }finally{automaticDownload=null;fetching=false;UpdateControls();}
+    }
+    static bool CanRestart(bool working,int child,bool busy)=>!working&&child<=0&&!busy;
+    void RestartUpdated(){
+        if(!production||remote||ready==null||fetching||shutdown||quitting)return;
+        if(!CanRestart(opening||changing||authenticating||signingOut||disconnecting,Program.Child,Program.Busy())){
+            Alert("Desktop 2 is busy. The update will wait until you quit and reopen MultiSeat.");return;
+        }
+        Program.RestartRequested=true;
+        EndApp();
     }
     void UpdatesPage(){
         Copy("MultiSeat "+Release.Current+" beta",true);
         var check=Secondary("Check now",()=>_=CheckForUpdate());
-        var save=ActionButton("Save installer",()=>_=SaveUpdate(),true);
+        var save=ActionButton("Restart MultiSeat",RestartUpdated,true);
         save.Margin=new Thickness(9,0,0,0);
         var buttons=new WrapPanel();buttons.Children.Add(check);buttons.Children.Add(save);
         var status=Row("\uE895","GitHub Releases",updateStatus,buttons);
         AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
-        var auto=new CheckBox{IsChecked=!File.Exists(OptOutPath),Content="Check automatically",VerticalAlignment=VerticalAlignment.Center,
+        var auto=new CheckBox{IsChecked=!File.Exists(OptOutPath),Content=remote?"Check automatically":"Automatic updates",VerticalAlignment=VerticalAlignment.Center,
             VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(7,0,0,0)};
         auto.Click+=(_,_)=>{
             try{
                 Directory.CreateDirectory(dataFolder);
                 if(File.GetAttributes(dataFolder).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
                 if(auto.IsChecked==true){File.Delete(OptOutPath);_=CheckForUpdate(automatic:true);}
-                else if(!File.Exists(OptOutPath)){using var marker=new FileStream(OptOutPath,FileMode.CreateNew,FileAccess.Write);}
+                else{
+                    if(!File.Exists(OptOutPath)){using var marker=new FileStream(OptOutPath,FileMode.CreateNew,FileAccess.Write);}
+                    automaticDownload?.Cancel();
+                }
             }catch{auto.IsChecked=!File.Exists(OptOutPath);Alert("Could not save your update preference.");}
         };
-        Row("\uE823","Update checks","On every launch and tray reopen. The main dashboard also checks every 12 hours.",auto);
+        Row("\uE823","Updates",remote?"Check on launch. The main dashboard downloads updates.":"Check on launch, tray reopen and every 12 hours. Apply on next start.",auto);
         Row("\uE8A7","Release notes","See what changed and download previous builds.",ActionButton("Open GitHub",()=>Link(Release.Repository)));
         updateDisplay=()=>{
             status.Text=updateStatus;
             check.IsEnabled=save.IsEnabled=!fetching;
-            save.Visibility=!remote&&update!=null?Visibility.Visible:Visibility.Collapsed;
+            save.Visibility=!remote&&ready!=null?Visibility.Visible:Visibility.Collapsed;
         };
         UpdateControls();
-    }
-    async Task SaveUpdate(){
-        if(!production||remote||fetching||update is not {Newer:true} target)return;
-        string? partial=null;
-        fetching=true;UpdateControls();
-        try{
-            var picker=new Microsoft.Win32.SaveFileDialog{Title="Save MultiSeat "+target.Version,FileName=target.FileName,
-                Filter="Windows Installer|*.msi",DefaultExt=".msi",AddExtension=true};
-            if(picker.ShowDialog(this)!=true)return;
-            var file=picker.FileName;
-            if(!Path.GetExtension(file).Equals(".msi",StringComparison.OrdinalIgnoreCase)||File.Exists(file)){
-                updateStatus="Choose a new .msi filename.";return;
-            }
-            updateStatus="Downloading and verifying…";UpdateControls();
-            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
-            timeout.CancelAfter(TimeSpan.FromMinutes(5));
-            string temp=Path.Combine(Path.GetDirectoryName(file)!,Path.GetRandomFileName());
-            await using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,true)){
-                partial=temp;
-                await target.Download(stream,timeout.Token);
-                await stream.FlushAsync(timeout.Token);
-            }
-            File.WriteAllText(temp+":Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\n");
-            File.Move(temp,file);
-            partial=null;
-            updateStatus="Verified and saved. Sign out of Desktop 2 and quit MultiSeat before opening the installer.";
-        }catch(Exception e){
-            updateStatus=e is InvalidDataException?"Verification failed. Download discarded.":"Couldn’t save the update. Try a new filename on a local NTFS drive.";
-        }finally{
-            if(partial!=null)try{File.Delete(partial);}catch(IOException){}catch(UnauthorizedAccessException){}
-            fetching=false;UpdateControls();
-        }
     }
 }

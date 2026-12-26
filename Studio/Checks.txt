@@ -1,4 +1,4 @@
-MultiSeat 1.11.5 beta | Desktop and account checks
+MultiSeat 1.11.6 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -8,9 +8,11 @@ routing, theme persistence, preserving drafts, live launch summaries and app dis
 Exit 146 covers the account list, 147 covers launcher arguments, 148
 covers app status and account mismatches, and 149 covers mini view bounds.
 Exit 150 covers manifest signatures, version handling, download host
-restrictions and damaged installers. With internet access, --verify-release
+restrictions, damaged installers, invalid update lengths and hashes,
+wrong versions and substituting an installer signature for an app signature. With internet access, --verify-release
 checks the public manifest and downloads the matching MSI to a temporary
-stream without running it. Exit 151 means the published version differs,
+stream without running it. The app package must also verify and match
+the published executable running this check. Exit 151 means the published version differs,
 and 152 means the fetch or verification failed.
 Exit 61 covers UI flows. Results from older versions follow.
 

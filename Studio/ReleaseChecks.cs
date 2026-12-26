@@ -30,7 +30,31 @@ static class ReleaseChecks {
             try{release.Verify(new MemoryStream(wrong),default).GetAwaiter().GetResult();return false;}
             catch(InvalidDataException){}
         }
-        return true;
+        var app=release with{Signature=Convert.ToBase64String(key.SignData(release.Payload(AppUpdates.Domain),System.Security.Cryptography.HashAlgorithmName.SHA256))};
+        MemoryStream Package(Release item,byte[] body){
+            var package=new MemoryStream();
+            byte[] header=Json(item);
+            package.Write(BitConverter.GetBytes(header.Length));
+            package.Write(header);
+            using(var gzip=new System.IO.Compression.GZipStream(package,System.IO.Compression.CompressionMode.Compress,true))
+                gzip.Write(body);
+            package.Position=0;
+            return package;
+        }
+        using var valid=Package(app,bytes);
+        using var output=new MemoryStream();
+        var signed=AppUpdates.Unpack(valid,output,app.Version,default,testKey).GetAwaiter().GetResult();
+        if(!output.ToArray().SequenceEqual(bytes)||!signed.SequenceEqual(Json(app)))return false;
+        bool Reject(Stream package,string version){
+            try{AppUpdates.Unpack(package,new MemoryStream(),version,default,testKey).GetAwaiter().GetResult();return false;}
+            catch(Exception e) when(e is InvalidDataException or EndOfStreamException){return true;}
+        }
+        foreach(var bad in new[]{Package(release,bytes),Package(app,[1,2,4]),Package(app,[1,2]),
+            Package(app,[1,2,3,4]),new MemoryStream([1,2]),new MemoryStream(BitConverter.GetBytes(4097))})
+            if(!Reject(bad,app.Version))return false;
+        if(!Reject(Package(app,bytes),"1.0.0"))return false;
+        var start=AppUpdates.Start(Environment.ProcessPath!,["--signed-in-apps","3"]);
+        return !start.UseShellExecute&&start.ArgumentList.SequenceEqual(new[]{"--signed-in-apps","3"});
     }
     internal static int Run(string dir){
         if(!CheckUpdates())return 150;

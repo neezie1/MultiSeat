@@ -48,8 +48,7 @@ public partial class Shell {
             }).Task.ConfigureAwait(false);
         }catch(TaskCanceledException){}
     }
-    static bool Installed=>AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar).Equals(
-        Path.Combine(Environment.GetEnvironmentVariable("ProgramW6432")??Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"MultiSeat"),StringComparison.OrdinalIgnoreCase);
+    static bool Installed=>AppUpdates.Managed;
     void Link(string url){
         if(!production)return;
         if(url!=Release.Repository&&url!="ms-settings:otherusers"&&!guides.Contains(url)&&!downloads.Contains(url))return;

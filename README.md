@@ -63,7 +63,9 @@ This is a **beta**. The MSI has no Windows publisher signature. Clean installati
 
 MultiSeat checks for updates in the background every time you launch it, including through the Bee Swarm shortcut or inside Desktop 2. Opening the dashboard or viewer from the tray also checks. Switching focus does not. If a check is already in progress, MultiSeat uses that request. The main dashboard continues checking every 12 hours. To opt out or check manually, open **Settings → Updates**. GitHub receives the network request and app version. Profiles, passwords and clipboard contents stay off the update feed.
 
-When a newer version appears, use your main desktop. **Save installer** verifies the signed release information and SHA-256 digest. Save to a local NTFS drive and run the installer when you are ready. MultiSeat never installs in the middle of a game.
+**Install 1.11.6 or later once.** The main dashboard downloads and verifies new builds in the background. Your game keeps running. The update takes effect the next time MultiSeat starts. Hiding the window keeps the current build open. To switch sooner, use **Settings → Updates → Restart MultiSeat** when Desktop 2 is idle. On older builds, quit MultiSeat and run the latest MSI once. Leave the JSON and .update files to the app.
+
+The launcher in Program Files verifies the signed app and its SHA-256 digest before each handoff. Each Windows account has its own cache in %LOCALAPPDATA%\MultiSeat\Updates. Windows Installed apps shows the original installer version. See Settings for the running version. Turning automatic updates off stops future automatic downloads. Already verified updates still apply.
 
 Preferences live in %LOCALAPPDATA%\MultiSeat\Studio. Saved launcher passwords use Windows DPAPI. Anyone with access to your unlocked account could reuse a saved sign-in. Clipboard sharing is off by default. When enabled, both desktops can read the clipboard even when the viewer is hidden.
 

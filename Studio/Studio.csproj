@@ -12,7 +12,7 @@
   <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
   <DebugType>none</DebugType>
   <AssemblyName>MultiSeat</AssemblyName>
-  <Version>1.11.5-beta.1</Version>
+  <Version>1.11.6-beta.1</Version>
   <Company>MultiSeat contributors</Company>
   <ApplicationIcon>Mark.ico</ApplicationIcon>
   <ApplicationManifest>app.manifest</ApplicationManifest>

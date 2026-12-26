@@ -214,7 +214,7 @@ public partial class Shell:Window {
         changing=true;Menu.IsEnabled=false;connect.IsEnabled=false;
         string result;
         try{
-            using var p=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,enable?"--enable":"--disable"){UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory});
+            using var p=Process.Start(new ProcessStartInfo(AppUpdates.StablePath,enable?"--enable":"--disable"){UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory});
             if(p==null)throw new InvalidOperationException();
             await p.WaitForExitAsync();
             result=p.ExitCode==0&&Program.Enabled==enable?(enable?"Desktop 2 is enabled. Open it from Overview.":"Child sessions are disabled."):"Windows could not change this setting. Check for an active child session.";
@@ -428,8 +428,8 @@ public partial class Shell:Window {
             }
             dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true)!)!;
             dynamic entry=shell.CreateShortcut(link);
-            entry.TargetPath=Environment.ProcessPath!;
-            entry.WorkingDirectory=AppContext.BaseDirectory;
+            entry.TargetPath=AppUpdates.StablePath;
+            entry.WorkingDirectory=Path.GetDirectoryName(AppUpdates.StablePath)!;
             entry.Save();
             Alert("Shortcut created. Open MultiSeat on Desktop 2 to see your installed apps.");
         }catch{Alert("Couldn't create the shortcut. Open MultiSeat.exe from its folder instead.");}
@@ -437,7 +437,7 @@ public partial class Shell:Window {
     void RunAs(string account,int mask){
         if(!production||!Program.Remote||LocalAccount.Check(account,out _)==null||mask<1||mask>3)return;
         if(!SameLaunchProfile(model)){Alert("Profile changed. Reopen Launch apps.");return;}
-        var exe=Environment.ProcessPath!;
+        var exe=AppUpdates.StablePath;
         if(!ValidLocal(exe,Path.GetFileName(exe))){Alert("Use a local folder both users can read.");return;}
         try{
             var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"runas.exe")){

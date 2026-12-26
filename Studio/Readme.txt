@@ -1,4 +1,4 @@
-MultiSeat 1.11.5 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.6 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -97,9 +97,13 @@ MultiSeat checks github.com/neezie1/MultiSeat each time you launch it or
 reopen it from the tray. The main dashboard also checks every 12 hours.
 You can turn this off in Settings > Updates. GitHub
 sees your IP address and app version. No profiles or passwords are sent.
-Save installer checks the release signature and installer hash. Save to a
-local NTFS drive. Open the saved installer yourself after signing out of
-Desktop 2 and quitting MultiSeat. This beta has no Authenticode signature.
+Starting with 1.11.6, the installed dashboard downloads signed app updates
+into %LOCALAPPDATA%\MultiSeat\Updates. Each Windows user has their own cache.
+Updates take effect on the next full start. Hiding to tray keeps your game
+running on the current build. Use Restart MultiSeat in Updates when idle.
+Checks can be turned off. A verified update already downloaded still applies.
+The MSI version in Windows may differ from the version shown in the app.
+This beta has no Authenticode signature.
 
 Remove saved data via Settings > App data > Reset data before uninstalling. Quit
 from the tray and uninstall from Windows Installed apps. Disabling

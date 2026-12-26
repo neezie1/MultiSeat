@@ -21,4 +21,27 @@ try{
     if(!$signer.VerifyData($message,$signature,[Security.Cryptography.HashAlgorithmName]::SHA256)){throw 'Signature check failed'}
     [ordered]@{Version=$version;Size=$size;Sha256=$hash;Signature=[Convert]::ToBase64String($signature)} |
       ConvertTo-Json | Set-Content -LiteralPath (Join-Path $msi.DirectoryName 'MultiSeat.json') -Encoding utf8NoBOM
+
+    # Sign the uncompressed app in its own domain. Old clients still read MultiSeat.json.
+    $exe=Get-Item -LiteralPath (Join-Path $msi.DirectoryName 'Portable\MultiSeat.exe')
+    if(($exe.VersionInfo.ProductVersion -split '[-+]')[0] -ne $version){throw 'App version mismatch'}
+    $outPath=Join-Path $msi.DirectoryName "MultiSeat-$version.update"
+    $inputStream=[IO.File]::OpenRead($exe.FullName)
+    try{
+        $size=$inputStream.Length
+        if($size -le 0 -or $size -gt 209715200){throw 'App outside client limits'}
+        $hash=(Get-FileHash -InputStream $inputStream -Algorithm SHA256).Hash
+        $inputStream.Position=0
+        $message=[Text.Encoding]::UTF8.GetBytes("MultiSeat.App.v1`n$version`n$size`n$hash`n")
+        $signature=$signer.SignData($message,[Security.Cryptography.HashAlgorithmName]::SHA256)
+        $header=[ordered]@{Version=$version;Size=$size;Sha256=$hash;Signature=[Convert]::ToBase64String($signature)} | ConvertTo-Json -Compress
+        $bytes=[Text.Encoding]::UTF8.GetBytes($header)
+        $outputStream=[IO.File]::Create($outPath)
+        try{
+            $outputStream.Write([BitConverter]::GetBytes([int]$bytes.Length))
+            $outputStream.Write($bytes)
+            $gzip=[IO.Compression.GZipStream]::new($outputStream,[IO.Compression.CompressionLevel]::Optimal,$true)
+            try{$inputStream.CopyTo($gzip)}finally{$gzip.Dispose()}
+        }finally{$outputStream.Dispose()}
+    }finally{$inputStream.Dispose()}
 }finally{$signer.Dispose();$key.Dispose()}

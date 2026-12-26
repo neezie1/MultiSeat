@@ -55,7 +55,7 @@ static class Program {
     // Share activation names with 1.2 so upgrading never starts a second viewer over a live game.
     internal static string WakeName=>@"Local\MultiSeatShow12-"+Suffix;
     internal static int RequestedApps;
-    internal static bool WantViewer;
+    internal static bool WantViewer,RestartRequested;
     // Both shortcuts use this executable. Only open a review, never start apps from arguments.
     internal static (bool Viewer,int Apps) BeeSwarmRoute(bool remote,bool configured)=>
         (!remote&&configured,0);
@@ -109,7 +109,10 @@ static class Program {
         else if(AppRequest(args,Remote) is >=0 and var request)RequestedApps=request;
         else if(args is ["--viewer"]&&!Remote)WantViewer=true;
         else if(args.Length>0)return 2;
-        using var single=new Mutex(true,@"Local\MultiSeatStudio12-"+Suffix,out var first);
+        var name=@"Local\MultiSeatStudio12-"+Suffix;
+        if(Mutex.TryOpenExisting(name,out var running))running.Dispose();
+        else if(AppUpdates.Redirect(args))return 0;
+        using var single=new Mutex(true,name,out var first);
         if(!first){
             string requested=WakeName+(WantViewer?"-Viewer":RequestedApps>0?"-Apps"+RequestedApps:"");
             if(EventWaitHandle.TryOpenExisting(requested,out var signal)){using(signal)signal.Set();}
@@ -118,7 +121,12 @@ static class Program {
         }
         try{
             var application=new Application();
-            return application.Run(new Shell(true));
+            int code=application.Run(new Shell(true));
+            if(RestartRequested){
+                single.Dispose();
+                using var next=Process.Start(AppUpdates.Start(AppUpdates.StablePath,[]));
+            }
+            return code;
         }catch(Exception ex){
             MessageBox.Show($"MultiSeat could not continue (0x{ex.HResult:X8}). Reopen the app to retry.","MultiSeat");
             return 1;

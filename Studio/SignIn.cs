@@ -168,7 +168,7 @@ public partial class Shell {
             using var pass=field==null?signIns.Open(user.Sid):field.SecurePassword;
             field?.Clear();
             if(pass.Length==0){Alert("Enter the Windows password.");return;}
-            var start=LauncherStart(user,pass,mask,Environment.ProcessPath!);
+            var start=LauncherStart(user,pass,mask,AppUpdates.StablePath);
             Alert("Opening the launcher…");
             await Task.Run(()=>{using var process=Process.Start(start)??throw new InvalidOperationException();});
             if(remember&&field!=null&&LocalAccount.Check(user.Name,out _)==user){
