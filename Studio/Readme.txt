@@ -1,4 +1,4 @@
-MultiSeat 1.11.6 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.7 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -77,8 +77,11 @@ Both apply on your next connection. Use the standard viewer if you
 prefer full-size startup. Performance depends on your PC and workload.
 
 In Settings > Viewer > Close apps in Macro mode, choose optional apps
-and save the selection. The list is empty by default. When launching
-Roblox or Revolution in a connected Macro mode viewer, check the list
+and save the selection. Nothing is selected by default. The picker
+checks supported apps installed or running under your account. For a
+portable app, open it and select Scan again. Saved choices that are
+no longer detected stay separate until cleared. When launching
+Roblox or Revolution in a connected Macro mode viewer, check the open windows
 in the launch confirmation. Save work before confirming. You can also
 choose Clean up now inside Desktop 2 on the Launch apps page or under
 Help > Desktop 2 resources. Use the same Windows user as the viewer.
@@ -97,7 +100,7 @@ MultiSeat checks github.com/neezie1/MultiSeat each time you launch it or
 reopen it from the tray. The main dashboard also checks every 12 hours.
 You can turn this off in Settings > Updates. GitHub
 sees your IP address and app version. No profiles or passwords are sent.
-Starting with 1.11.6, the installed dashboard downloads signed app updates
+Starting with 1.11.7, the installed dashboard downloads signed app updates
 into %LOCALAPPDATA%\MultiSeat\Updates. Each Windows user has their own cache.
 Updates take effect on the next full start. Hiding to tray keeps your game
 running on the current build. Use Restart MultiSeat in Updates when idle.

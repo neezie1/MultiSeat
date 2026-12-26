@@ -17,6 +17,12 @@ The installed version remains the bootstrap and Windows feature helper. Preserve
 
 Run --verify-release from the published executable. It verifies the public MSI and compares the signed app payload with the running binary. Run --check to cover incorrect signatures, corrupted app content, oversized output, truncation and version mismatch.
 
+## Release checks for 1.11.7
+
+- Run --check for missing and installed apps, rescan, cancelled edits, saved choices, process identity and eligible windows.
+- Open **Settings → Viewer → Choose apps**. Compare results with the Windows account's installed and running apps. Check that Codex is excluded even when the executable name is ChatGPT.exe.
+- Confirm the installed 1.11.6 dashboard can stage the signed update from Latest. Restart only with Desktop 2 idle and verify the active version in Settings.
+
 ## Release checks for 1.11.5
 
 - Built with warnings treated as errors and rendered 35 preview states. Checked the compact and wide cleanup settings.

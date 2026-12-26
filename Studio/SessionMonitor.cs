@@ -141,7 +141,7 @@ public partial class Shell {
             Padding=new Thickness(18,13,18,13),Margin=new Thickness(0,13,0,0)});
         var rows=new System.Collections.Generic.List<string>();
         void Item(string name,string text){rows.Add(name+"    "+text);}
-        Item("MultiSeat","1.11.6 beta  ·  "+(Environment.Is64BitProcess?"x64":"x86"));
+        Item("MultiSeat","1.11.7 beta  ·  "+(Environment.Is64BitProcess?"x64":"x86"));
         Item("Windows build",Environment.OSVersion.Version.Build.ToString());
         Item("Child sessions",feature);
         Item("Windows session",sessionState);

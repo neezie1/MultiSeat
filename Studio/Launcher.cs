@@ -213,7 +213,12 @@ public partial class Shell {
         foreach(int i in indices)if(selected[i]==null||!ValidLocal(selected[i]!,files[i])){
             Alert("Missing "+files[i]+". Choose the installed file first.");return;
         }
-        var cleanup=LaunchCleanup();
+        var generation=scanGeneration;
+        launching=true;
+        string[] cleanup;
+        try{cleanup=await OpenCleanup();}
+        finally{launching=false;}
+        if(generation!=scanGeneration||!CurrentReview()||!Program.Remote)return;
         if(MessageBox.Show(this,"Open "+AppLabel(mask)+" as "+Environment.UserName+" in this session?\n\n"+string.Join("\n\n",indices.Select(i=>selected[i]))+CleanupNotice(cleanup),"Confirm app launch",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
         scanGeneration++; // Cancel an earlier post-launch check before starting again.

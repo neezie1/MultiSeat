@@ -12,15 +12,7 @@ namespace Studio;
 public partial class Shell {
     // This list only offers ordinary close requests to optional user apps.
     // Windows, the viewer, input helpers, launchers and game processes are excluded.
-    internal static string? OptionalApp(string name)=>name.ToLowerInvariant() switch{
-        "spotify"=>"Spotify","discord"=>"Discord","discordcanary"=>"Discord Canary",
-        "discorddevelopment"=>"Discord Development","discordptb"=>"Discord PTB",
-        "steam"=>"Steam","curseforge"=>"CurseForge","epicgameslauncher"=>"Epic Games",
-        "slack"=>"Slack","teams" or "ms-teams"=>"Teams","zoom"=>"Zoom",
-        "telegram"=>"Telegram","whatsapp"=>"WhatsApp","twitch"=>"Twitch",
-        "chrome"=>"Chrome","firefox"=>"Firefox","brave"=>"Brave","opera"=>"Opera",
-        "msedge"=>"Microsoft Edge","chatgpt"=>"ChatGPT",_=>null
-    };
+    internal static string? OptionalApp(string name)=>CleanupInventory.Label(name);
     internal static bool MayCloseApp(bool inside,int session,int current,bool owned,string name)=>
         inside&&session>0&&session==current&&owned&&OptionalApp(name)!=null;
     sealed record Target(int Pid,long Start,string Name);
@@ -37,7 +29,7 @@ public partial class Shell {
             using(p)try{
                 if(p.SessionId!=id)continue;
                 string name=p.ProcessName;
-                var optional=OptionalApp(name);
+                var optional=CleanupInventory.RunningLabel(p);
                 string label=optional??(name.ToLowerInvariant() switch {
                     "robloxplayerbeta"=>"Roblox","revolutionmacro"=>"Revolution",
                     "multiseat"=>"MultiSeat","explorer"=>"Windows Explorer",
@@ -66,7 +58,7 @@ public partial class Shell {
             using var p=Process.GetProcessById(target.Pid);
             using var identity=WindowsIdentity.GetCurrent();
             if(identity.User is not {} user||p.StartTime.ToFileTimeUtc()!=target.Start||
-                p.ProcessName!=target.Name||p.MainWindowHandle==0||
+                p.ProcessName!=target.Name||p.MainWindowHandle==0||CleanupInventory.RunningLabel(p)!=label||
                 !MayCloseApp(remote&&Program.Remote,p.SessionId,Program.Session,MacroGuard.SameUser(p.Id,user),p.ProcessName)||
                 !p.CloseMainWindow())return false;
             return true;

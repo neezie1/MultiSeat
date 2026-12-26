@@ -41,8 +41,8 @@ In **Settings → Viewer**, enable **Macro mode** before connecting. It starts a
 
 [See the app picker](docs/macro-cleanup.png)
 
-1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. The default list is empty.
-2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Review the list in the launch confirmation and save any work before confirming.
+1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. Nothing is selected by default. The picker checks supported apps installed or running for your Windows account. For portable apps, open the app and choose **Scan again**. Saved choices that are no longer detected are shown separately.
+2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Review the matching open windows in the launch confirmation and save any work before confirming.
 3. If the game is already running, use **Clean up now** on **Launch apps** or **Help → Desktop 2 resources** inside Desktop 2. To disable cleanup, choose **Clear selection** and **Save selection**.
 
 Cleanup requires a connected Macro mode viewer and a matching Windows user. If you use another Windows account for Roblox, run **Clean up now** from the original Desktop 2 launcher under the viewer account. The list stays in the local Windows profile. Cleanup requests a normal close for one main window per selected app. Apps can show a prompt or stay in the tray. It skips hidden processes, other sessions, other users and Windows components. No force quit, continuous monitoring or changes to startup apps.

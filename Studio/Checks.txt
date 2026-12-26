@@ -1,4 +1,4 @@
-MultiSeat 1.11.6 beta | Desktop and account checks
+MultiSeat 1.11.7 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -14,7 +14,10 @@ checks the public manifest and downloads the matching MSI to a temporary
 stream without running it. The app package must also verify and match
 the published executable running this check. Exit 151 means the published version differs,
 and 152 means the fetch or verification failed.
-Exit 61 covers UI flows. Results from older versions follow.
+Exit 61 covers UI flows. The cleanup picker tests exercise empty and populated scans,
+versioned app folders, removed executables, Codex exclusion, duplicate
+matches, rescan, stale selections and eligible window filtering.
+Results from older versions follow.
 
 MultiSeat 1.10.1 beta | Launcher checks
 

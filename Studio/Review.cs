@@ -85,6 +85,7 @@ public partial class Shell {
             else if(i==33||i==34){
                 SetAppearance(i==33);Width=i==33?815:1110;Height=i==33?690:774;
                 Go(3);settingsPage=0;Go(3);
+                sampleCleanup=["Spotify","Discord","Steam","Firefox","Chrome","Microsoft Edge"];
                 var pick=FindButton(Panel,"Choose apps");
                 pick.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             }

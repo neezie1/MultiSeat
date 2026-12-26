@@ -200,9 +200,50 @@ public partial class Shell{
             try{
                 if(LoadCleanup().Length!=0||CleanupNotice([])!="")return false;
                 if(!CleanForLaunch(["Spotify"],()=>true).GetAwaiter().GetResult().Equals(""))return false;
+                if(CleanupInventory.ProductMatches("ChatGPT","Codex")||CleanupInventory.ProductMatches("ChatGPT",null)||
+                    !CleanupInventory.ProductMatches("ChatGPT","ChatGPT"))return false;
+                var scanRoot=Path.Combine(dir,"inventory");
+                var fixture=Path.Combine(scanRoot,"Discord","app-1.2.3","Discord.exe");
+                var labels=new System.Collections.Generic.HashSet<string>();
+                CleanupInventory.SearchFolders(labels,[scanRoot]);
+                if(labels.Count!=0||CleanupInventory.FileLabel(fixture)!=null)return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(fixture)!);
+                try{
+                    File.WriteAllText(fixture,"test");
+                    File.WriteAllText(fixture+".old","test");
+                    CleanupInventory.SearchFolders(labels,[scanRoot]);
+                    if(!labels.SetEquals(["Discord"])||CleanupInventory.FileLabel("\""+fixture+"\",0")!="Discord"||
+                        CleanupInventory.FileLabel(fixture+".old")!=null)return false;
+                    File.Delete(fixture);labels.Clear();CleanupInventory.SearchFolders(labels,[scanRoot]);
+                    if(labels.Count!=0)return false;
+                }finally{
+                    File.Delete(fixture);File.Delete(fixture+".old");
+                    Directory.Delete(Path.GetDirectoryName(fixture)!);
+                    Directory.Delete(Path.Combine(scanRoot,"Discord"));
+                    Directory.Delete(scanRoot);
+                }
+                var windows=new System.Collections.Generic.Dictionary<string,Usage>{
+                    ["Spotify"]=new Usage{Window=new Target(1,1,"spotify")},
+                    ["Steam"]=new Usage(),
+                    ["Windows"]=new Usage{Window=new Target(2,2,"explorer")}
+                };
+                if(!MatchingWindows(["Steam","Spotify","Discord","Windows"],windows).SequenceEqual(new[]{"Spotify"}))return false;
+                sampleCleanup=[];
                 Click("Choose apps");
+                if(ButtonFor("Save selection").IsEnabled)return false;
+                sampleCleanup=["Spotify","Steam","Spotify"];
+                Click("Scan again");
+                bool Listed(string app)=>Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string==app);
+                if(Listed("Discord")||!Listed("Steam"))return false;
                 var spotify=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Spotify");
-                spotify.IsChecked=true;Click("Save selection");
+                spotify.IsChecked=true;
+                Click("Scan again");
+                if(Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Spotify").IsChecked!=true)return false;
+                Click("Save selection");
+                sampleCleanup=["Steam"];
+                Click("Choose apps");
+                if(Listed("Spotify")||!Listed("Steam"))return false;
+                Click("Save selection");
                 if(!LoadCleanup().SequenceEqual(new[]{"Spotify"})||LaunchCleanup().Length!=0)return false;
                 Click("Choose apps");Click("Clear selection");Click("Cancel");
                 if(!LoadCleanup().SequenceEqual(new[]{"Spotify"}))return false;
