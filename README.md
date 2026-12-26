@@ -37,6 +37,16 @@ Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Win
 
 In **Settings → Viewer**, enable **Macro mode** before connecting. It starts a live viewer at up to 960 × 540 while keeping your chosen Desktop 2 resolution. Maximise for a closer look. The viewer requests fewer Windows effects and refits the picture when you finish resizing. With Windows session notifications available it checks the open connection every five seconds and responds to disconnect events. The separate **Mute** option requests no Desktop 2 audio on the next connection.
 
+### Close selected apps in Macro mode
+
+[See the app picker](docs/macro-cleanup.png)
+
+1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. The default list is empty.
+2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Review the list in the launch confirmation and save any work before confirming.
+3. If the game is already running, use **Clean up now** on **Launch apps** or **Help → Desktop 2 resources** inside Desktop 2. To disable cleanup, choose **Clear selection** and **Save selection**.
+
+Cleanup requires a connected Macro mode viewer and a matching Windows user. If you use another Windows account for Roblox, run **Clean up now** from the original Desktop 2 launcher under the viewer account. The list stays in the local Windows profile. Cleanup requests a normal close for one main window per selected app. Apps can show a prompt or stay in the tray. It skips hidden processes, other sessions, other users and Windows components. No force quit, continuous monitoring or changes to startup apps.
+
 On the two-app launch screen, **Close this launcher once both apps open** is checked by default. It closes only the launcher after two visible-window checks for your Windows user. Reopen the shortcut inside Desktop 2 if needed.
 
 **Help → Desktop 2 resources** shows a snapshot of private memory by process group. From inside Desktop 2 you can request a normal window close for selected optional apps owned by your account. Save your work first. Apps may keep running in the tray. Windows components, the viewer and the two game tools have no close button here. No Windows files are removed or startup settings changed.

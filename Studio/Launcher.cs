@@ -164,6 +164,7 @@ public partial class Shell {
             };
             Panel.Children.Add(exit);
         }
+        CleanupRow();
         if(launchMask>0&&(Different(Current.Account)||mask!=Current.Apps))
             Panel.Children.Add(ActionButton("Use my saved profile instead",()=>{launchMask=0;Go(2);}));
         var buttons=new StackPanel{Orientation=Orientation.Horizontal};
@@ -212,7 +213,8 @@ public partial class Shell {
         foreach(int i in indices)if(selected[i]==null||!ValidLocal(selected[i]!,files[i])){
             Alert("Missing "+files[i]+". Choose the installed file first.");return;
         }
-        if(MessageBox.Show(this,"Open "+AppLabel(mask)+" as "+Environment.UserName+" in this session?\n\n"+string.Join("\n\n",indices.Select(i=>selected[i])),"Confirm app launch",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        var cleanup=LaunchCleanup();
+        if(MessageBox.Show(this,"Open "+AppLabel(mask)+" as "+Environment.UserName+" in this session?\n\n"+string.Join("\n\n",indices.Select(i=>selected[i]))+CleanupNotice(cleanup),"Confirm app launch",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
         scanGeneration++; // Cancel an earlier post-launch check before starting again.
         launching=true;
@@ -220,6 +222,7 @@ public partial class Shell {
         try{
             Alert("Checking running apps…");
             int started=0,skipped=0;
+            string cleanupResult="";
             foreach(int i in indices){
                 string file=selected[i]!;
                 if(!Program.Remote||!ValidLocal(file,files[i]))throw new IOException();
@@ -234,6 +237,11 @@ public partial class Shell {
                 if(state!=Availability.Ready){Alert(state==Availability.Conflict?"Close Revolution on your main desktop and try again.":"Check the open copies of "+appNames[i]+" and the selected account, then try again.");return;}
                 if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
                 if(!Program.Remote||!ValidLocal(file,files[i]))throw new IOException();
+                if(started==0&&cleanup.Length>0){
+                    Alert("Checking selected Desktop 2 apps…");
+                    cleanupResult=await CleanForLaunch(cleanup,CurrentReview);
+                    if(!CurrentReview()||!Program.Remote||!ValidLocal(file,files[i]))return;
+                }
                 Alert(i==0?"Opening Bee Swarm Simulator…":"Opening Revolution Macro…");
                 var start=new ProcessStartInfo(file){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)!};
                 if(i==0)start.ArgumentList.Add("roblox://experiences/start?placeId=1537690962");
@@ -245,7 +253,7 @@ public partial class Shell {
             if(skipped!=0)feedback+="Already running here: "+AppLabel(skipped)+".";
             if(!CurrentReview())return;
             Go(2);
-            Alert(feedback.Trim());
+            Alert(feedback.Trim()+cleanupResult);
             if(started!=0&&windowOptions.CloseLauncher&&(request==0?Current.Apps:request)==3)
                 _=FinishLauncher(scanGeneration,reviewed);
         }catch{Alert("Launch interrupted. Check file locations and permissions.");}

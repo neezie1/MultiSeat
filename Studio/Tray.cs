@@ -83,6 +83,7 @@ public partial class Shell {
         }
         Preference("\uE7F4","Macro mode","Open at up to 960 × 540 with fewer effects. Desktop 2 keeps its full resolution.","Enable",
             windowOptions.MacroMode,value=>windowOptions with{MacroMode=value});
+        CleanupSettings();
         Preference("\uE767","Desktop 2 audio","Skip audio playback in the viewer. Main desktop sound stays on.","Mute",
             windowOptions.SilentDesktop,value=>windowOptions with{SilentDesktop=value});
         Panel.Children.Add(new Border{Height=14});

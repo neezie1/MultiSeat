@@ -193,6 +193,29 @@ public partial class Shell{
             Category("Updates");_=ButtonFor("Check now");
             if(ButtonFor("Save installer").Visibility!=Visibility.Collapsed)return false;
             Category("Viewer");_=ButtonFor(windowOptions.AppAlerts?"Disable alerts":"Enable alerts");
+            try{
+                if(LoadCleanup().Length!=0||CleanupNotice([])!="")return false;
+                if(!CleanForLaunch(["Spotify"],()=>true).GetAwaiter().GetResult().Equals(""))return false;
+                Click("Choose apps");
+                var spotify=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Spotify");
+                spotify.IsChecked=true;Click("Save selection");
+                if(!LoadCleanup().SequenceEqual(new[]{"Spotify"})||LaunchCleanup().Length!=0)return false;
+                Click("Choose apps");Click("Clear selection");Click("Cancel");
+                if(!LoadCleanup().SequenceEqual(new[]{"Spotify"}))return false;
+                Click("Choose apps");Click("Clear selection");Click("Save selection");
+                if(File.Exists(CleanupFile))return false;
+                foreach(var bad in new[]{"[","null","[null]","[\"Spotify\",\"explorer\"]",new string('x',1025)}){
+                    File.WriteAllText(CleanupFile,bad);
+                    if(LoadCleanup().Length!=0)return false;
+                }
+                foreach(var name in new[]{"Roblox","Revolution","MultiSeat","Explorer","svchost","MsMpEng","unknown"}){
+                    if(CanClean([name],[name],name)||SafeChoices([name]).Length!=0)return false;
+                }
+                foreach(var name in CleanupChoices){
+                    if(!CanClean([name],[name],name)||CanClean([],[name],name)||CanClean([name],[],name)||
+                        SafeChoices([name,name]).Length!=1||!CleanupNotice([name]).Contains(name))return false;
+                }
+            }finally{File.Delete(CleanupFile);}
             var viewerSettings=windowOptions;
             foreach(var caption in new[]{"Enable","Mute"}){
                 var pref=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string==caption);

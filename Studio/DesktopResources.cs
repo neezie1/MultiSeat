@@ -57,19 +57,22 @@ public partial class Shell {
     void CloseOptional(Target target,string label){
         if(!production||!remote||!Program.Remote||OptionalApp(target.Name)!=label)return;
         if(!Confirm("Close a "+label+" window?","Save your work in "+label+" first. This asks one Desktop 2 window to close. It may stay in the tray. Continue?"))return;
+        Alert(RequestOptionalClose(target,label)?"Close requested. Save any work if prompted, then refresh the list.":
+            "No close request was sent. Refresh to check this window.");
+    }
+    bool RequestOptionalClose(Target target,string label){
+        if(!production||!remote||!Program.Remote||OptionalApp(target.Name)!=label)return false;
         try{
             using var p=Process.GetProcessById(target.Pid);
             using var identity=WindowsIdentity.GetCurrent();
             if(identity.User is not {} user||p.StartTime.ToFileTimeUtc()!=target.Start||
                 p.ProcessName!=target.Name||p.MainWindowHandle==0||
                 !MayCloseApp(remote&&Program.Remote,p.SessionId,Program.Session,MacroGuard.SameUser(p.Id,user),p.ProcessName)||
-                !p.CloseMainWindow()){
-                Alert("No close request was sent. Refresh to check this window.");return;
-            }
-            Alert("Close requested. Save any work if prompted, then refresh the list.");
+                !p.CloseMainWindow())return false;
+            return true;
         }catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
                or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException){
-            Alert("Could not confirm this window. Refresh the list.");
+            return false;
         }
     }
     void ReviewResources(){
@@ -81,6 +84,7 @@ public partial class Shell {
         var description=Label(remote?"Save work before closing an app. Some apps stay in the tray.":
             "For close controls, open Help → Desktop 2 resources inside Desktop 2.");
         description.Margin=new Thickness(0,9,0,10);Panel.Children.Add(description);
+        if(remote)CleanupRow();
         Panel.Children.Add(group);
         async void ReviewAgain(){
             if(busy)return;

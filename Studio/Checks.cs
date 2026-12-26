@@ -39,6 +39,16 @@ static class Checks {
             foreach(bool owned in new[]{true,false})
             foreach(int session in new[]{0,1,2})
                 if(Shell.MayCloseApp(inside,session,2,owned,"Spotify")!=(inside&&owned&&session==2))return 162;
+            int testSession=int.MaxValue-Environment.ProcessId;
+            using(var marker=new MacroSession()){
+                if(MacroSession.Active(testSession))return 163;
+                marker.Sync(testSession,true);
+                if(!MacroSession.Active(testSession)||MacroSession.Active(testSession-1))return 164;
+                marker.Sync(testSession,false);
+                if(MacroSession.Active(testSession))return 165;
+                marker.Sync(testSession,true);
+            }
+            if(MacroSession.Active(testSession))return 166;
             var macroSettings=new WindowPreferences(MacroMode:true,SilentDesktop:true,CloseLauncher:false);
             macroSettings.Save(dir);
             if(WindowPreferences.Load(dir)!=macroSettings)return 155;

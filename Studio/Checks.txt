@@ -1,4 +1,4 @@
-MultiSeat 1.11.4 beta | Desktop and account checks
+MultiSeat 1.11.5 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -222,3 +222,6 @@ No live Roblox frame rate or gathering throughput is measured here.
 Exit 160 checks that launcher exit requires both visible app windows.
 Exits 161 and 162 check protected app exclusions, ownership and session
 boundaries for requests to close optional Desktop 2 windows.
+Exits 163 to 166 cover the Macro mode session flag, separation by session,
+deactivation and disposal. The UI checks cover saving, cancelling and
+clearing app selections, malformed data and launch confirmation text.

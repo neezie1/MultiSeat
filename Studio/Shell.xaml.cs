@@ -261,8 +261,10 @@ public partial class Shell:Window {
                     v.EnableFrameSaving=()=>Dispatcher.InvokeAsync(()=>{
                         if(!quitting&&!shutdown&&viewer==v)SaveFrameMode(true);
                     });
+                    using var macroSession=new MacroSession();
                     bool announced=false;
                     v.Changed=()=>{
+                        macroSession.Sync(v.SessionId,v.MacroMode&&v.Online&&!v.Verifying&&!v.Failed&&v.SessionId==Program.Child);
                         if(!announced&&v.Online){
                             announced=true;
                             Dispatcher.InvokeAsync(()=>{if(viewer==v)lastViewer=TimeNote("Connected to Desktop 2");});
@@ -373,6 +375,7 @@ public partial class Shell:Window {
                     signIns.ForgetAll();
                     ResetTheme();
                     File.Delete(OptOutPath);
+                    File.Delete(CleanupFile);
                     File.Delete(WindowPreferences.PathFor(dataFolder));
                     File.Delete(Profiles.FileName(dataFolder));File.Delete(Path.Combine(dataFolder,"display.json"));
                 }

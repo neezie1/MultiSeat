@@ -8,6 +8,15 @@ using System.IO;
 namespace Studio;
 public partial class Shell {
     internal async void Previews(){
+        static System.Windows.Controls.Button FindButton(DependencyObject root,string text){
+            System.Windows.Controls.Button? Walk(DependencyObject node){
+                if(node is System.Windows.Controls.Button button&&button.Content as string==text)return button;
+                foreach(var item in LogicalTreeHelper.GetChildren(node))
+                    if(item is DependencyObject child&&Walk(child) is {} result)return result;
+                return null;
+            }
+            return Walk(root)??throw new InvalidOperationException();
+        }
         Directory.CreateDirectory("runs");
         Directory.CreateDirectory(dataFolder);
         testApps=dataFolder;
@@ -31,7 +40,7 @@ public partial class Shell {
             var item=(System.Windows.Controls.ListBoxItem)Menu.Items[2];
             item.Content=names[2];item.Tag=new Glyph(remote?"app-window":"sliders-horizontal");
         }
-        for(int i=0;i<33;i++){
+        for(int i=0;i<35;i++){
             if(i==12||i==19)SetAppearance(true);
             if(i==17)SetAppearance(false);
             if(i==0){
@@ -72,6 +81,12 @@ public partial class Shell {
                     using var stub=new FileStream(path,FileMode.OpenOrCreate,FileAccess.Write);
                 }
                 launchMask=3;Go(2);
+            }
+            else if(i==33||i==34){
+                SetAppearance(i==33);Width=i==33?815:1110;Height=i==33?690:774;
+                Go(3);settingsPage=0;Go(3);
+                var pick=FindButton(Panel,"Choose apps");
+                pick.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             }
             else if(i==32){
                 Width=815;Height=610;Go(4);
