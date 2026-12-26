@@ -141,7 +141,7 @@ public partial class Shell {
             Padding=new Thickness(18,13,18,13),Margin=new Thickness(0,13,0,0)});
         var rows=new System.Collections.Generic.List<string>();
         void Item(string name,string text){rows.Add(name+"    "+text);}
-        Item("MultiSeat","1.11.3 beta  ·  "+(Environment.Is64BitProcess?"x64":"x86"));
+        Item("MultiSeat","1.11.4 beta  ·  "+(Environment.Is64BitProcess?"x64":"x86"));
         Item("Windows build",Environment.OSVersion.Version.Build.ToString());
         Item("Child sessions",feature);
         Item("Windows session",sessionState);
@@ -150,6 +150,10 @@ public partial class Shell {
         Item("Viewer component",Program.ClientAvailable?"Present":"Unavailable");
         if(!remote){
             Row("\uE7F4","Connection",feature+"   ·   Windows session   "+sessionState+"   ·   Clipboard   "+clipboard+"   ·   Frames   "+frames);
+            if(v!=null){
+                Item("Macro mode",!v.MacroMode?"Off":v.EffectsReduced?"On · Reduced effects requested":"On · Standard effects");
+                Item("Desktop 2 audio",!v.SilentRequested?"Default":v.AudioDisabled?"Disabled by viewer":"Unavailable");
+            }
             Item("Latest connection event",lastViewer);
             Item("App alerts",windowOptions.AppAlerts?"On":"Off");
             Item("Latest app event",lastEvent);

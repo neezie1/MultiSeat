@@ -154,6 +154,16 @@ public partial class Shell {
             var tip=Label("After Bee Swarm loads, click Start in Revolution. Use Hide to tray to keep it connected.");
             tip.Margin=new Thickness(0,8,0,10);Panel.Children.Add(tip);
         }
+        if(mask==3&&ready!=0){
+            var exit=new CheckBox{Content="Close this launcher once both apps open",IsChecked=windowOptions.CloseLauncher,
+                Margin=new Thickness(0,2,0,8),ToolTip="Only the launcher closes. The viewer and both apps stay open."};
+            exit.Click+=(_,_)=>{
+                var next=windowOptions with{CloseLauncher=exit.IsChecked==true};
+                try{next.Save(dataFolder);windowOptions=next;}
+                catch{exit.IsChecked=windowOptions.CloseLauncher;Alert("Could not save the launcher preference.");}
+            };
+            Panel.Children.Add(exit);
+        }
         if(launchMask>0&&(Different(Current.Account)||mask!=Current.Apps))
             Panel.Children.Add(ActionButton("Use my saved profile instead",()=>{launchMask=0;Go(2);}));
         var buttons=new StackPanel{Orientation=Orientation.Horizontal};
@@ -167,6 +177,30 @@ public partial class Shell {
         ShowActions(Pair(refresh,buttons));
     }
     bool launching;
+    internal static bool BothVisible(Availability game,Availability macro)=>
+        game==Availability.Open&&macro==Availability.Open;
+    // Only the child launcher may exit. Never close the viewer or either app.
+    async Task FinishLauncher(int generation,Profiles reviewed){
+        bool Valid()=>production&&remote&&IsLoaded&&!shutdown&&!quitting&&!editing&&!authenticating&&
+            !opening&&!launching&&IsEnabled&&windowOptions.CloseLauncher&&Menu.SelectedIndex==2&&
+            generation==scanGeneration&&Program.Remote;
+        try{
+            int consecutive=0;
+            for(int attempt=0;attempt<10;attempt++){
+                await Task.Delay(attempt==0?1500:2500);
+                if(!Valid())return;
+                var visible=await Task.Run(()=>BothVisible(InspectApp(0,true),InspectApp(1,true)));
+                if(!Valid())return;
+                consecutive=visible?consecutive+1:0;
+                if(consecutive<2)continue;
+                if(SameLaunchProfile(reviewed))Close();
+                return;
+            }
+            if(Valid())Alert("Both windows could not be confirmed. The launcher will stay open.");
+        }catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException){
+            if(Valid())Alert("Could not check the app windows. The launcher will stay open.");
+        }
+    }
     async void LaunchPair(int mask){
         if(!production||!Program.Remote||!Panel.IsEnabled||!remote||mask is <1 or >3||launching)return;
         var reviewed=model;
@@ -180,6 +214,7 @@ public partial class Shell {
         }
         if(MessageBox.Show(this,"Open "+AppLabel(mask)+" as "+Environment.UserName+" in this session?\n\n"+string.Join("\n\n",indices.Select(i=>selected[i])),"Confirm app launch",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
+        scanGeneration++; // Cancel an earlier post-launch check before starting again.
         launching=true;
         Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=false;
         try{
@@ -208,8 +243,11 @@ public partial class Shell {
             }
             string feedback=started==0?"":"Requested launch of "+AppLabel(started)+". ";
             if(skipped!=0)feedback+="Already running here: "+AppLabel(skipped)+".";
-            if(CurrentReview())Go(2);
+            if(!CurrentReview())return;
+            Go(2);
             Alert(feedback.Trim());
+            if(started!=0&&windowOptions.CloseLauncher&&(request==0?Current.Apps:request)==3)
+                _=FinishLauncher(scanGeneration,reviewed);
         }catch{Alert("Launch interrupted. Check file locations and permissions.");}
         finally{launching=false;Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=true;}
     }

@@ -17,29 +17,45 @@ public partial class Shell {
     string updateStatus="Check GitHub for a newer version.";
     Button? updateLink;
     Action? updateDisplay;
-    void ShowUpdates(){settingsPage=4;Go(3);}
+    void ShowUpdates(){settingsPage=remote?3:4;Go(3);}
     void UpdateControls(){
         if(updateLink!=null)updateLink.Visibility=update!=null?Visibility.Visible:Visibility.Collapsed;
         updateDisplay?.Invoke();
     }
-    async Task ScheduleUpdates(){
-        try{
-            await Task.Delay(TimeSpan.FromSeconds(12),updateLifetime.Token);
-            while(!updateLifetime.IsCancellationRequested){
-                if(!File.Exists(OptOutPath)&&update==null)await CheckForUpdate();
-                await Task.Delay(TimeSpan.FromHours(12),updateLifetime.Token);
-            }
-        }catch(OperationCanceledException){}
+    bool updateScheduleStarted;
+    Func<CancellationToken,Task<Release>>? testFeed;
+    // Explicit opens only. Focus changes and internal window restores are not launches.
+    void OpenFromShortcut(Action open){
+        if(quitting||shutdown||updateLifetime.IsCancellationRequested)return;
+        _=CheckForUpdate(automatic:true);
+        open();
     }
-    async Task CheckForUpdate(){
-        if(!production||remote||fetching||quitting)return;
+    async Task ScheduleUpdates(){
+        if(updateScheduleStarted)return;
+        updateScheduleStarted=true;
+        try{
+            await CheckForUpdate(automatic:true);
+            // Desktop 2 checks on launch. Only the main dashboard owns the timer.
+            if(remote||!production)return;
+            using var timer=new PeriodicTimer(TimeSpan.FromHours(12));
+            while(await timer.WaitForNextTickAsync(updateLifetime.Token))
+                await CheckForUpdate(automatic:true);
+        }catch(OperationCanceledException) when(updateLifetime.IsCancellationRequested){}
+    }
+    async Task CheckForUpdate(bool automatic=false){
+        if(fetching||quitting||shutdown||updateLifetime.IsCancellationRequested)return;
+        if(!production&&testFeed==null)return;
+        if(automatic&&File.Exists(OptOutPath))return;
         fetching=true;updateStatus="Checking GitHub…";UpdateControls();
         try{
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(18));
-            var latest=await Release.Latest(timeout.Token);
+            var latest=production?await Release.Latest(timeout.Token):await testFeed!(timeout.Token);
+            if(updateLifetime.IsCancellationRequested)return;
             update=latest.Newer?latest:null;
-            updateStatus=update!=null?"Version "+latest.Version+" is available.":"Up to date. Checked at "+DateTime.Now.ToString("HH:mm")+".";
+            updateStatus=update!=null?"Version "+latest.Version+" is available."+
+                (remote?" Save the installer on your main desktop.":""):
+                "Up to date. Checked at "+DateTime.Now.ToString("HH:mm:ss")+".";
         }catch(Exception e){
             updateStatus=e is HttpRequestException or OperationCanceledException?"GitHub is unavailable. Try again later.":"Update details could not be verified.";
         }finally{fetching=false;UpdateControls();}
@@ -58,16 +74,16 @@ public partial class Shell {
             try{
                 Directory.CreateDirectory(dataFolder);
                 if(File.GetAttributes(dataFolder).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
-                if(auto.IsChecked==true)File.Delete(OptOutPath);
+                if(auto.IsChecked==true){File.Delete(OptOutPath);_=CheckForUpdate(automatic:true);}
                 else if(!File.Exists(OptOutPath)){using var marker=new FileStream(OptOutPath,FileMode.CreateNew,FileAccess.Write);}
             }catch{auto.IsChecked=!File.Exists(OptOutPath);Alert("Could not save your update preference.");}
         };
-        Row("\uE823","Update checks","At startup and every 12 hours. You choose when to download and install.",auto);
+        Row("\uE823","Update checks","On every launch and tray reopen. The main dashboard also checks every 12 hours.",auto);
         Row("\uE8A7","Release notes","See what changed and download previous builds.",ActionButton("Open GitHub",()=>Link(Release.Repository)));
         updateDisplay=()=>{
             status.Text=updateStatus;
             check.IsEnabled=save.IsEnabled=!fetching;
-            save.Visibility=update!=null?Visibility.Visible:Visibility.Collapsed;
+            save.Visibility=!remote&&update!=null?Visibility.Visible:Visibility.Collapsed;
         };
         UpdateControls();
     }

@@ -31,7 +31,7 @@ public partial class Shell {
             var item=(System.Windows.Controls.ListBoxItem)Menu.Items[2];
             item.Content=names[2];item.Tag=new Glyph(remote?"app-window":"sliders-horizontal");
         }
-        for(int i=0;i<32;i++){
+        for(int i=0;i<33;i++){
             if(i==12||i==19)SetAppearance(true);
             if(i==17)SetAppearance(false);
             if(i==0){
@@ -72,6 +72,11 @@ public partial class Shell {
                     using var stub=new FileStream(path,FileMode.OpenOrCreate,FileAccess.Write);
                 }
                 launchMask=3;Go(2);
+            }
+            else if(i==32){
+                Width=815;Height=610;Go(4);
+                var tabs=(System.Windows.Controls.WrapPanel)Panel.Children[0];
+                ((System.Windows.Controls.RadioButton)tabs.Children[2]).IsChecked=true;
             }
             else if(i>=30){
                 // Public screenshots must not expose the build machine's user or live readings.

@@ -60,7 +60,7 @@ public partial class Shell {
     Button? hideBoth;
     void Switcher(){
         Actions.Children.Clear();updateLink=null;
-        if(Menu.SelectedIndex==0&&!remote){
+        if(Menu.SelectedIndex==0||remote&&Menu.SelectedIndex==2){
             updateLink=Secondary("Update available",ShowUpdates);
             updateLink.Margin=new Thickness(0,0,9,0);Actions.Children.Add(updateLink);UpdateControls();
         }

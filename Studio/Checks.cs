@@ -30,6 +30,22 @@ static class Checks {
                 bool expected=B(0)&&!B(1)&&B(2)&&(B(3)||!B(4));
                 if(Shell.ShouldSample(B(0),B(1),B(2),B(3),B(4))!=expected)return 67;
             }
+            foreach(var game in Enum.GetValues<Shell.Availability>())
+            foreach(var macro in Enum.GetValues<Shell.Availability>())
+                if(Shell.BothVisible(game,macro)!=(game==Shell.Availability.Open&&macro==Shell.Availability.Open))return 160;
+            foreach(var name in new[]{"explorer","svchost","RobloxPlayerBeta","RevolutionMacro","MultiSeat","MsMpEng","unknown","steamwebhelper"})
+                if(Shell.MayCloseApp(true,2,2,true,name))return 161;
+            foreach(bool inside in new[]{true,false})
+            foreach(bool owned in new[]{true,false})
+            foreach(int session in new[]{0,1,2})
+                if(Shell.MayCloseApp(inside,session,2,owned,"Spotify")!=(inside&&owned&&session==2))return 162;
+            var macroSettings=new WindowPreferences(MacroMode:true,SilentDesktop:true,CloseLauncher:false);
+            macroSettings.Save(dir);
+            if(WindowPreferences.Load(dir)!=macroSettings)return 155;
+            if(Viewer.PollMs(true,false,true,true,true)!=5000||Viewer.PollMs(true,false,true,false,true)!=1000||
+               Viewer.PollMs(false,false,true,true,true)!=500||Viewer.PollMs(true,true,true,true,true)!=15000)return 156;
+            if(Viewer.OpeningWidth(1920,1920,true)!=960||Viewer.OpeningWidth(1920,1920,false)!=1920||
+               Viewer.OpeningWidth(1920,800,true)!=800)return 157;
             new WindowPreferences(false).Save(dir);
             if(WindowPreferences.Load(dir).MinimiseToTray)return 37;
             File.WriteAllText(WindowPreferences.PathFor(dir),"{invalid}");
@@ -80,11 +96,13 @@ static class Checks {
                Shell.SetupWidth(1600,3,true)!=1600||Shell.SetupWidth(1920,3,false)!=1920)return 142;
             foreach(int width in Options.Sizes)
             foreach(bool sharing in new[]{false,true}){
-                using var v=new Viewer(new Options(width,width!=1600),true,shareClipboard:sharing);
+                using var v=new Viewer(new Options(width,width!=1600),true,shareClipboard:sharing,macroMode:sharing,silent:width!=1600);
                 if(v.ShareClipboard!=sharing)return 42;
                 v.ShowDialog();
                 if(v.Failed)return 19;
                 if(!v.ScaleRequested)return 141;
+                if(v.EffectsReduced!=sharing)return 158;
+                if(v.AudioDisabled!=(width!=1600))return 159;
             }
             var app=new System.Windows.Application();
             File.Delete(Profiles.FileName(dir));
@@ -102,6 +120,7 @@ static class Checks {
             if(release!=0)return release;
             int extra=Quality.Run(dir);
             if(extra!=0)return extra;
+            if(!shell.CheckUpdateLaunches(dir))return 154;
             if(!shell.CheckFlow(dir))return 61;
             if(!shell.CheckWindows())return 39;
             shell.Close();

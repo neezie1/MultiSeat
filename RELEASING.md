@@ -11,6 +11,15 @@ Use PowerShell 7 on Windows. The official feed is the latest published GitHub re
 
 Keep a secure, encrypted backup of the signing key outside Git. Changing the public key prevents older clients from accepting new manifests unless a transition build was distributed first. Forks must replace both the repository address and the verification key, and use their own installer identity.
 
+## Release checks for 1.11.4
+
+- Built with warnings treated as errors. Rendered 33 preview states.
+- Tested the launch and reopen paths with a simulated update feed. Covered the opt-out, manual checks, overlapping requests, a failed request, recovery and the Desktop 2 settings page.
+- Checked the eight MSI payload files and both Bee Swarm shortcuts. Ran the standard and stress checks twice each on the extracted executable.
+- Offscreen viewer checks covered size, DPI requests, remote audio, performance flags, mini view, resize completion, fallback polling and hidden frames. An isolated launcher with two sample windows exited after both appeared and left them running.
+- Tested close eligibility with simulated owners and session IDs. No third-party user app was closed.
+- No live Windows sign-in, in-place upgrade or gameplay testing for this patch. The periodic schedule was not left running for 12 hours.
+
 ## Release checks for 1.11.3
 
 - Clean preview build, zero compiler warnings or errors, 32 UI renders and selected light and dark visual checks.

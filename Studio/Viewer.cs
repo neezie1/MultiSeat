@@ -31,7 +31,10 @@ sealed class Host() : AxHost("A0C63C30-F08D-4AB4-907C-34905D770C7D") {
             return d is uint a && a==percent && v is uint b && b==percent;
         }catch(COMException){return false;}
     }
-    internal bool Configure(Options options,bool shareClipboard){
+    internal const int TrimEffects=0x01|0x02|0x04|0x20; // Wallpaper, full-window drag, menu animation, cursor shadow.
+    internal bool EffectsReduced {get;private set;}
+    internal bool AudioDisabled {get;private set;}
+    internal bool Configure(Options options,bool shareClipboard,bool macroMode,bool silent){
         dynamic client=Client;
         var settings=(Extended)Client;
         void Set(string key){
@@ -50,6 +53,21 @@ sealed class Host() : AxHost("A0C63C30-F08D-4AB4-907C-34905D770C7D") {
         client.DesktopHeight=options.Height;
         client.ColorDepth=32;
         dynamic advanced=client.AdvancedSettings7;
+        // Only request these settings for this connection, never edit Windows policy.
+        if(macroMode){
+            try{
+                int flags=advanced.PerformanceFlags;
+                advanced.PerformanceFlags=flags|TrimEffects;
+                EffectsReduced=((int)advanced.PerformanceFlags&TrimEffects)==TrimEffects;
+            }catch(Exception e) when(e is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){}
+        }
+        if(silent){
+            try{
+                dynamic secured=client.SecuredSettings2;
+                secured.AudioRedirectionMode=2;
+                AudioDisabled=(int)secured.AudioRedirectionMode==2;
+            }catch(Exception e) when(e is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){}
+        }
         advanced.SmartSizing=true;
         advanced.EnableCredSspSupport=true;
         client.UserName=Environment.UserName;
@@ -70,6 +88,11 @@ sealed class Host() : AxHost("A0C63C30-F08D-4AB4-907C-34905D770C7D") {
 
 sealed partial class Viewer:Form {
     readonly Host host=new();
+    internal bool MacroMode {get;}
+    internal bool SilentRequested {get;}
+    internal bool EffectsReduced=>host.EffectsReduced;
+    internal bool AudioDisabled=>host.AudioDisabled;
+    internal static int OpeningWidth(int source,int available,bool macro)=>Math.Min(Math.Min(source,Math.Max(16,available)),macro?960:int.MaxValue);
     internal bool ScaleRequested=>host.ScaleRequested;
     readonly Label status=new(){AutoSize=false,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(17,0,0,0)};
     readonly Timer timer=new(){Interval=500};
@@ -89,8 +112,8 @@ sealed partial class Viewer:Form {
     const int WmSessionChange=0x02B1;
     [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(nint handle,int flags);
     [DllImport("wtsapi32.dll")] static extern bool WTSUnRegisterSessionNotification(nint handle);
-    internal static int PollMs(bool online,bool parked,bool conserve,bool events)=>
-        !online?500:!parked?1000:conserve&&events?15000:3000;
+    internal static int PollMs(bool online,bool parked,bool conserve,bool events,bool macro=false)=>
+        !online?500:parked?(conserve&&events?15000:3000):macro&&events?5000:1000;
     internal static bool RelevantChange(int id,nint source,nint change)=>
         id>0&&source==id&&((int)change is 2 or 4 or 6);
     void Unwatch(){
@@ -106,11 +129,11 @@ sealed partial class Viewer:Form {
     }
     void SetCadence(){
         // Keep the child rendering. Change only the local connection monitor.
-        bool needEvents=Online&&Parked&&conserve&&!ending&&!failed;
+        bool needEvents=Online&&(Parked?conserve:MacroMode)&&!ending&&!failed;
         if(needEvents&&!watching&&IsHandleCreated)
             watching=WTSRegisterSessionNotification(Handle,1);
         else if(!needEvents)Unwatch();
-        timer.Interval=Verifying?500:PollMs(Online,Parked,conserve,watching);
+        timer.Interval=Verifying?500:PollMs(Online,Parked,conserve,watching,MacroMode);
     }
     volatile bool failed;
     FormWindowState previous=FormWindowState.Normal;
@@ -253,12 +276,13 @@ sealed partial class Viewer:Form {
         }finally{ResumeLayout(true);}
         Changed?.Invoke();
     }
-    public Viewer(Options options,bool probe=false,bool shareClipboard=false,bool conserve=true){
+    public Viewer(Options options,bool probe=false,bool shareClipboard=false,bool conserve=true,bool macroMode=false,bool silent=false){
+        MacroMode=macroMode;SilentRequested=silent;
         testing=probe;
         this.conserve=conserve;
         ShareClipboard=shareClipboard;
         Resolution=$"{options.Width} × {options.Height}";
-        Text="Desktop 2   /   MultiSeat";
+        Text=macroMode?"Desktop 2   /   Macro mode   /   MultiSeat":"Desktop 2   /   MultiSeat";
         Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         Font=new Font("Segoe UI",10);
         StartPosition=FormStartPosition.CenterScreen;
@@ -307,13 +331,13 @@ sealed partial class Viewer:Form {
         ResizeBegin+=(_,_)=>sizing=true;
         ResizeEnd+=(_,_)=>{sizing=false;resizeTick.Stop();Fit();};
         area.Resize+=(_,_)=>{
-            if(sizing){if(!resizeTick.Enabled)resizeTick.Start();}
+            if(sizing){if(!MacroMode&&!resizeTick.Enabled)resizeTick.Start();}
             else Fit();
         };
         VisibleChanged+=(_,_)=>{if(Visible)Fit();else resizeTick.Stop();};
         Disposed+=(_,_)=>resizeTick.Dispose();
         var screen=Screen.PrimaryScreen!.WorkingArea;
-        int width=Math.Min(options.Width,Math.Min(screen.Width-60,(screen.Height-112)*16/9));
+        int width=OpeningWidth(options.Width,Math.Min(screen.Width-60,(screen.Height-112)*16/9),MacroMode);
         MinimumSize=new Size(620,420);
         ClientSize=new Size(width,width*9/16+bar.Height);
         Fit();
@@ -326,13 +350,34 @@ sealed partial class Viewer:Form {
             close.Text="Close";
         }
         if(probe){ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-9000,-9000);}
-        string label="";
+        string label="",savingLabel="";
         Shown+=(_,_)=>{
             try{
-                bool fallback=host.Configure(options,ShareClipboard);
+                bool fallback=host.Configure(options,ShareClipboard,MacroMode,SilentRequested);
                 label=$"Desktop 2   ·   {Resolution}"+(ShareClipboard?"   ·   Clipboard on":"   ·   Connected")+(fallback?"   ·   Standard graphics":"");
+                if(SilentRequested){
+                    Text+=AudioDisabled?"   ·   Audio off":"   ·   Audio setting unavailable";
+                }
+                if(MacroMode&&!EffectsReduced)Text+="   ·   Standard effects";
                 if(!ScaleRequested)label+="   ·   Check scale in Desktop 2";
+                savingLabel=label+"   ·   Frame saving on hide";
                 if(probe){
+                    dynamic tested=host.Client;
+                    if((int)tested.DesktopWidth!=options.Width||(int)tested.DesktopHeight!=options.Height||
+                       (int)tested.ColorDepth!=32||!(bool)tested.AdvancedSettings7.SmartSizing)
+                        throw new InvalidOperationException();
+                    if(MacroMode&&host.Width>960)throw new InvalidOperationException();
+                    if(MacroMode){
+                        var start=ClientSize;
+                        var before=host.Bounds;
+                        OnResizeBegin(EventArgs.Empty);
+                        ClientSize=new Size(start.Width+80,start.Height+45);
+                        if(host.Bounds!=before||resizeTick.Enabled)throw new InvalidOperationException();
+                        OnResizeEnd(EventArgs.Empty);
+                        if(host.Bounds!=FitBounds(area.ClientSize))throw new InvalidOperationException();
+                        ClientSize=start;
+                        if(host.Bounds!=before)throw new InvalidOperationException();
+                    }
                     // Exercise the real minimize command before the handshake and once online.
                     void Minimize(){
                         var m=Message.Create(Handle,0x0112,0xf020,0);
@@ -357,7 +402,14 @@ sealed partial class Viewer:Form {
                         if(watching||timer.Interval!=(Online?3000:500))throw new InvalidOperationException();
                         SetConserve(true);
                         Reveal();
-                        if(Parked||!Visible||watching||timer.Interval!=(Online?1000:500)||WindowState==FormWindowState.Minimized)throw new InvalidOperationException();
+                        if(Parked||!Visible||watching&&(!MacroMode||!Online)||timer.Interval!=PollMs(Online,false,true,watching,MacroMode)||WindowState==FormWindowState.Minimized)throw new InvalidOperationException();
+                        if(watching){
+                            childId=3;
+                            var change=Message.Create(Handle,WmSessionChange,4,3);
+                            WndProc(ref change);
+                            if(timer.Interval!=250||Parked||!Online)throw new InvalidOperationException();
+                            childId=0;SetCadence();
+                        }
                     }
                     Minimize();
                     // Hiding before sign-in should honour only the user's tested preference.
@@ -431,7 +483,7 @@ sealed partial class Viewer:Form {
                     }
                     if(timer.Interval==250)SetCadence();
                     if(Parked)return;
-                    string message=stage.Length>0?stage:Mini?"Desktop 2":ReduceFrames?label+"   ·   Frame saving on hide":label;
+                    string message=stage.Length>0?stage:Mini?"Desktop 2":ReduceFrames?savingLabel:label;
                     if(status.Text!=message)status.Text=message;
 
                     return;

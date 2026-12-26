@@ -1,4 +1,4 @@
-MultiSeat 1.11.3 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.4 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -66,10 +66,26 @@ Optional launcher passwords use Windows DPAPI for the signed-in user.
 Anyone with access to an unlocked session can reuse a saved sign-in.
 Do not share your AppData folder. Share only the installer.
 
+Macro mode
+
+In Settings > Viewer, enable Macro mode before opening Desktop 2. It
+starts the local picture at up to 960 x 540, requests fewer Windows
+effects and waits until you finish dragging an edge to refit the picture.
+Resize or maximise it for a closer look. The selected Desktop 2 resolution
+and 100% scale request are unchanged. Mute is separate and optional.
+Both apply on your next connection. Use the standard viewer if you
+prefer full-size startup. Performance depends on your PC and workload.
+
+The launcher can exit after it sees both app windows. Uncheck the box
+on the launch screen if you want it to stay open. Use Help > Desktop 2
+resources for a memory snapshot. Inside Desktop 2, save your work before
+requesting an optional app to close. It may stay open in the tray.
+
 Updates
 
-The main dashboard checks github.com/neezie1/MultiSeat for updates on
-startup and every 12 hours. Change this in Settings > Updates. GitHub
+MultiSeat checks github.com/neezie1/MultiSeat each time you launch it or
+reopen it from the tray. The main dashboard also checks every 12 hours.
+You can turn this off in Settings > Updates. GitHub
 sees your IP address and app version. No profiles or passwords are sent.
 Save installer checks the release signature and installer hash. Save to a
 local NTFS drive. Open the saved installer yourself after signing out of

@@ -43,9 +43,9 @@ public partial class Shell:Window {
             Height=Math.Min(Height,Math.Max(MinHeight,work.Height-24));
         }
         StartMonitoring();
-        stats.Sample();
+        if(!remote)stats.Sample();
         plot=new Plot(stats);
-        Dashboard();
+        if(!remote)Dashboard();
         if(!remote)names[2]="Set up";
         foreach(var title in names.Take(4)){
             var key="Ctrl+"+(Menu.Items.Count+1);
@@ -74,7 +74,7 @@ public partial class Shell:Window {
         };
         Loaded+=(_,_)=>{
             SetupTray();
-            if(production&&!remote)_=ScheduleUpdates();
+            if(production)_=ScheduleUpdates();
             if(CanHide())HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowMessage);
             UpdateSampling();Refresh();
             if(production&&Program.WantViewer)Dispatcher.InvokeAsync(ConnectOrShow);
@@ -145,7 +145,7 @@ public partial class Shell:Window {
         Overview.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;
         Sheet.Visibility=page==0?Visibility.Collapsed:Visibility.Visible;
         Switcher();
-        if(page==0){UpdateLaunchPanel();Refresh();}
+        if(page==0){if(Overview.Children.Count==0)Dashboard();UpdateLaunchPanel();Refresh();}
         if(page==1)ProfileList();
         if(page==2)Apps();
         if(page==3)Settings();
@@ -248,13 +248,15 @@ public partial class Shell:Window {
         opening=true;Refresh();
         var options=new Options(selected.Width,selected.Hardware);
         bool shareClipboard=selected.ShareClipboard;
+        var preferences=windowOptions;
         var t=new Thread(()=>{
             string msg="Viewer disconnected. Use Reconnect to return to Desktop 2.";
             try{
                 using var gate=new Mutex(true,@"Local\MultiSeatChildViewer",out var first);
                 if(!first)msg="A viewer is already open.";
                 else{
-                    using var v=new Viewer(options,shareClipboard:shareClipboard,conserve:windowOptions.OptimizeHidden);
+                    using var v=new Viewer(options,shareClipboard:shareClipboard,conserve:preferences.OptimizeHidden,
+                        macroMode:preferences.MacroMode,silent:preferences.SilentDesktop);
                     v.ReduceFrames=windowOptions.SaveFrames;
                     v.EnableFrameSaving=()=>Dispatcher.InvokeAsync(()=>{
                         if(!quitting&&!shutdown&&viewer==v)SaveFrameMode(true);
@@ -330,7 +332,7 @@ public partial class Shell:Window {
         Show(selected);
     }
     void Settings(){
-        var labels=remote?new[]{"Display","Privacy","App data"}:new[]{"Viewer","Privacy","Display & system","App data","Updates"};
+        var labels=remote?new[]{"Display","Privacy","App data","Updates"}:new[]{"Viewer","Privacy","Display & system","App data","Updates"};
         if(settingsPage>=labels.Length)settingsPage=0;
         Sections("SettingsCategory",labels,settingsPage,index=>{
             settingsPage=index;clipboardStatus=null;updateDisplay=null;
@@ -378,8 +380,8 @@ public partial class Shell:Window {
             }catch{Alert("Could not clear preferences. Check folder permissions.");}
     }
     void Help(){
-        Sections("SupportCategory",new[]{"Diagnostics","Getting started"},0,index=>{
-            if(index==0)SessionCheck();else QuickStart();
+        Sections("SupportCategory",new[]{"Diagnostics","Getting started","Desktop 2 resources"},0,index=>{
+            if(index==0)SessionCheck();else if(index==1)QuickStart();else ReviewResources();
         });
     }
     void QuickStart(){
@@ -394,6 +396,7 @@ public partial class Shell:Window {
         }
         Answer("Which account runs my apps?","Profiles choose the Windows user for apps. Desktop 2 stays under your current sign-in. Check your Roblox account inside Roblox and your preset in Revolution.");
         Answer("How do I keep the game running?","Use Hide to tray. Click the orange tray icon to return. Disconnect or Quit may stop the game. Shut down Desktop 2 closes its apps.");
+        Answer("How can I reduce Desktop 2 overhead?","Enable Macro mode in Settings → Viewer before connecting. Inside Desktop 2, use Help → Desktop 2 resources to review optional apps. Keep Windows components running. Both desktops may share startup settings.");
         Answer("Can I watch while I use my PC?","Choose Mini view to keep Desktop 2 above other windows. Full view restores the previous size. Profiles share one local Desktop 2.");
         Answer("How does Desktop 2 work?","MultiSeat uses local Windows RDP. Both sessions share this PC’s hardware. When using the same account, they also share files and settings. Close Revolution on your main desktop first.");
         Answer("Why is detection off?","Try 1920 × 1080. Check that display scaling inside Desktop 2 is 100%. If problems only happen while hidden, turn off frame saving.");

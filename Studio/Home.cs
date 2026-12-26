@@ -274,6 +274,7 @@ public partial class Shell{
         }
     }
     void Refresh(){
+        if(Overview.Children.Count==0)return;
         if(SamplingAllowed)RefreshCharts();
         bool busy=opening||Program.Busy();
         int child=remote?Program.Session:Program.Child;

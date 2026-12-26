@@ -107,6 +107,47 @@ internal static class Quality {
     }
 }
 public partial class Shell{
+    // No network, sign-in, or viewer interaction. Complete checks synchronously
+    // so a delayed first request is caught without sleeping in the test suite.
+    internal bool CheckUpdateLaunches(string dir){
+        if(production||dataFolder!=dir||File.Exists(OptOutPath))return false;
+        var originalRemote=remote;
+        var previousPage=settingsPage;
+        int requests=0,opens=0;
+        var sample=new Release("65535.0.0",1,new string('A',64),"");
+        testFeed=_=>{requests++;return System.Threading.Tasks.Task.FromResult(sample);};
+        try{
+            remote=false;Go(0);
+            if(!ScheduleUpdates().IsCompletedSuccessfully||requests!=1||updateLink?.Visibility!=Visibility.Visible)return false;
+            _=ScheduleUpdates();
+            if(requests!=1)return false;
+            OpenFromShortcut(()=>opens++);
+            if(requests!=2||opens!=1)return false;
+            fetching=true;
+            OpenFromShortcut(()=>opens++);
+            fetching=false;
+            if(requests!=2||opens!=2)return false;
+            File.WriteAllText(OptOutPath,"");
+            OpenFromShortcut(()=>opens++);
+            if(requests!=2||opens!=3)return false;
+            if(!CheckForUpdate().IsCompletedSuccessfully||requests!=3)return false;
+            File.Delete(OptOutPath);
+            remote=true;updateScheduleStarted=false;
+            if(!ScheduleUpdates().IsCompletedSuccessfully||requests!=4)return false;
+            ShowUpdates();
+            if(settingsPage!=3||updateDisplay==null)return false;
+            testFeed=_=>throw new System.Net.Http.HttpRequestException();
+            OpenFromShortcut(()=>opens++);
+            if(opens!=4||fetching||!updateStatus.Contains("unavailable"))return false;
+            testFeed=_=>System.Threading.Tasks.Task.FromResult(sample with{Version=Release.Current.ToString()});
+            OpenFromShortcut(()=>opens++);
+            return opens==5&&update==null&&updateStatus.StartsWith("Up to date");
+        }finally{
+            File.Delete(OptOutPath);
+            testFeed=null;update=null;fetching=false;updateScheduleStarted=false;
+            remote=originalRemote;settingsPage=previousPage;Go(0);
+        }
+    }
     internal bool CheckFlow(string dir){
         if(production||dataFolder!=dir)return false;
         if(remote)return true;
@@ -152,6 +193,17 @@ public partial class Shell{
             Category("Updates");_=ButtonFor("Check now");
             if(ButtonFor("Save installer").Visibility!=Visibility.Collapsed)return false;
             Category("Viewer");_=ButtonFor(windowOptions.AppAlerts?"Disable alerts":"Enable alerts");
+            var viewerSettings=windowOptions;
+            foreach(var caption in new[]{"Enable","Mute"}){
+                var pref=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string==caption);
+                var value=pref.IsChecked;
+                pref.IsChecked=value!=true;
+                pref.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(WindowPreferences.Load(dir)!=windowOptions||windowOptions==viewerSettings)return false;
+                pref.IsChecked=value;
+                pref.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if(WindowPreferences.Load(dir)!=viewerSettings||windowOptions!=viewerSettings)return false;
+            }
             var saved=model;
             foreach(var title in new[]{"Pine","Coconut","Blue"})model=model.Update(-1,Current with{Name=title});
             Go(1);
@@ -230,6 +282,13 @@ public partial class Shell{
                     File.WriteAllBytes(game,Array.Empty<byte>());
                     Click("Check again");
                     if(!ButtonFor("Launch both apps").IsEnabled||!ButtonFor("Roblox only").IsEnabled)return false;
+                    var exit=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Close this launcher once both apps open");
+                    var initial=windowOptions.CloseLauncher;
+                    foreach(bool value in new[]{!initial,initial}){
+                        exit.IsChecked=value;
+                        exit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if(windowOptions.CloseLauncher!=value||WindowPreferences.Load(dir).CloseLauncher!=value)return false;
+                    }
                     bool PathShown()=>Children(Panel).OfType<TextBlock>().Any(t=>t.Text==game);
                     var show=Children(Panel).OfType<Button>().First(b=>b.Content as string=="Show path");
                     if(PathShown())return false;

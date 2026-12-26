@@ -11,7 +11,7 @@ using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 using Drawing=System.Drawing;
 namespace Studio;
-internal record WindowPreferences(bool MinimiseToTray=true,bool OptimizeHidden=true,bool SaveFrames=false,bool AppAlerts=false){
+internal record WindowPreferences(bool MinimiseToTray=true,bool OptimizeHidden=true,bool SaveFrames=false,bool AppAlerts=false,bool MacroMode=false,bool SilentDesktop=false,bool CloseLauncher=true){
     internal static string PathFor(string folder)=>System.IO.Path.Combine(folder,"window.json");
     internal static WindowPreferences Load(string folder){
         try{
@@ -69,6 +69,23 @@ public partial class Shell {
         UpdateSampling();
     }
     void WindowSettings(){
+        Copy("Next connection",true);
+        void Preference(string icon,string title,string help,string action,bool value,Func<bool,WindowPreferences> change){
+            var box=new CheckBox{Content=action,IsChecked=value,VerticalAlignment=VerticalAlignment.Center};
+            System.Windows.Automation.AutomationProperties.SetName(box,title);
+            box.Click+=(_,_)=>{
+                var next=change(box.IsChecked==true);
+                try{next.Save(dataFolder);windowOptions=next;value=box.IsChecked==true;}
+                catch{box.IsChecked=value;Alert("Could not save the viewer preference.");return;}
+                if(opening)Alert("Saved for the next connection. Your current session is unchanged.");
+            };
+            Row(icon,title,help,box);
+        }
+        Preference("\uE7F4","Macro mode","Open at up to 960 × 540 with fewer effects. Desktop 2 keeps its full resolution.","Enable",
+            windowOptions.MacroMode,value=>windowOptions with{MacroMode=value});
+        Preference("\uE767","Desktop 2 audio","Skip audio playback in the viewer. Main desktop sound stays on.","Mute",
+            windowOptions.SilentDesktop,value=>windowOptions with{SilentDesktop=value});
+        Panel.Children.Add(new Border{Height=14});
         Copy("Window behaviour",true);
         var options=new StackPanel{Orientation=Orientation.Horizontal};
         RadioButton Option(string title){
@@ -157,6 +174,7 @@ public partial class Shell {
             var ev=new EventWaitHandle(false,EventResetMode.AutoReset,Program.WakeName+(i==0?"":"-Apps"+i));
             var wait=ThreadPool.RegisterWaitForSingleObject(ev,(_,_)=>Dispatcher.InvokeAsync(()=>{
                 if(!IsLoaded||quitting||shutdown)return;
+                _=CheckForUpdate(automatic:true);
                 if(authenticating||editing||!Root.IsEnabled||!IsEnabled){
                     if(IsEnabled)Activate();
                     return;
@@ -185,14 +203,14 @@ public partial class Shell {
             tray.MouseClick+=(_,e)=>{
                 if(e.Button!=Forms.MouseButtons.Left)return;
                 if(viewer is {Parked:true,Online:true,Failed:false,IsDisposed:false,IsHandleCreated:true}
-                    &&!disconnecting&&!signingOut&&!shutdown&&!quitting)ConnectOrShow();
-                else Restore();
+                    &&!disconnecting&&!signingOut&&!shutdown&&!quitting)OpenFromShortcut(ConnectOrShow);
+                else OpenFromShortcut(Restore);
             };
-            tray.BalloonTipClicked+=(_,_)=>Restore();
+            tray.BalloonTipClicked+=(_,_)=>OpenFromShortcut(Restore);
             signal=new EventWaitHandle(false,EventResetMode.AutoReset,Program.WakeName);
-            wake=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>Dispatcher.InvokeAsync(Restore),null,Timeout.Infinite,false);
+            wake=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>Dispatcher.InvokeAsync(()=>OpenFromShortcut(Restore)),null,Timeout.Infinite,false);
             viewerSignal=new EventWaitHandle(false,EventResetMode.AutoReset,Program.WakeName+"-Viewer");
-            viewerWake=ThreadPool.RegisterWaitForSingleObject(viewerSignal,(_,_)=>Dispatcher.InvokeAsync(ConnectOrShow),null,Timeout.Infinite,false);
+            viewerWake=ThreadPool.RegisterWaitForSingleObject(viewerSignal,(_,_)=>Dispatcher.InvokeAsync(()=>OpenFromShortcut(ConnectOrShow)),null,Timeout.Infinite,false);
             Application.Current.SessionEnding+=(_,_)=>shutdown=true;
         }catch{DisposeTray();Alert("Tray unavailable. Keep the dashboard open while using Desktop 2.");}
     }
@@ -303,10 +321,10 @@ public partial class Shell {
         bool own=v!=null&&!v.IsDisposed&&v.IsHandleCreated;
         int id=Program.Child;
         bool outside=!opening&&Program.Busy();
-        yield return new("Open dashboard",Restore);
+        yield return new("Open dashboard",()=>OpenFromShortcut(Restore));
         yield return new("Hide to tray",HideAll,can&&tray!=null&&(IsVisible||own&&!v!.Parked));
         if(remote){yield return new("Close launcher",EndApp,can,true);yield break;}
-        yield return new(own||outside?"Show Desktop 2":id>0?"Reconnect to Desktop 2":"Open Desktop 2",ConnectOrShow,can&&(!opening||own),true);
+        yield return new(own||outside?"Show Desktop 2":id>0?"Reconnect to Desktop 2" :"Open Desktop 2",()=>OpenFromShortcut(ConnectOrShow),can&&(!opening||own),true);
         if(own&&!v!.Parked)yield return new("Hide viewer",()=>PostViewer(view=>view.Park()),can&&!v.Failed);
         if(own&&v!.Online&&!v.Failed){
             yield return new(v.Mini?"Return to full view":"Mini view · Always on top",()=>PostViewer(view=>view.SetMini(!view.Mini)),can&&!v.Verifying&&!v.TestingFrames);

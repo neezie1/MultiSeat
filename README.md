@@ -33,6 +33,14 @@ Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Win
 - For AI Gather, start with 1920 × 1080 and check that Desktop 2 uses 100% scaling. Check the game before leaving it unattended.
 - Use **Mini view** to keep the viewer on top. In **Settings → Viewer**, choose what minimising does and whether to pause inactive charts. Both desktops share the same CPU, GPU and memory.
 
+## Reducing Desktop 2 overhead
+
+In **Settings → Viewer**, enable **Macro mode** before connecting. It starts a live viewer at up to 960 × 540 while keeping your chosen Desktop 2 resolution. Maximise for a closer look. The viewer requests fewer Windows effects and refits the picture when you finish resizing. With Windows session notifications available it checks the open connection every five seconds and responds to disconnect events. The separate **Mute** option requests no Desktop 2 audio on the next connection.
+
+On the two-app launch screen, **Close this launcher once both apps open** is checked by default. It closes only the launcher after two visible-window checks for your Windows user. Reopen the shortcut inside Desktop 2 if needed.
+
+**Help → Desktop 2 resources** shows a snapshot of private memory by process group. From inside Desktop 2 you can request a normal window close for selected optional apps owned by your account. Save your work first. Apps may keep running in the tray. Windows components, the viewer and the two game tools have no close button here. No Windows files are removed or startup settings changed.
+
 ## Requirements and limits
 
 Tested for development on Windows 11 Pro x64. Requires Microsoft’s local Remote Desktop client control and Windows child sessions. Administrator approval is needed for setup and changing the child-session setting. Open MultiSeat normally afterwards. The app does not need ASTER or a network RDP server.
@@ -43,9 +51,9 @@ This is a **beta**. The MSI has no Windows publisher signature. Clean installati
 
 ## Updates and privacy
 
-The main dashboard checks this repository on startup and every 12 hours. To opt out or check manually, open **Settings → Updates**. GitHub receives the network request and app version. Profiles, passwords and clipboard contents stay off the update feed.
+MultiSeat checks for updates in the background every time you launch it, including through the Bee Swarm shortcut or inside Desktop 2. Opening the dashboard or viewer from the tray also checks. Switching focus does not. If a check is already in progress, MultiSeat uses that request. The main dashboard continues checking every 12 hours. To opt out or check manually, open **Settings → Updates**. GitHub receives the network request and app version. Profiles, passwords and clipboard contents stay off the update feed.
 
-When a newer version appears, **Save installer** verifies the signed release information and SHA-256 digest. Save to a local NTFS drive and run the installer when you are ready. MultiSeat never installs in the middle of a game.
+When a newer version appears, use your main desktop. **Save installer** verifies the signed release information and SHA-256 digest. Save to a local NTFS drive and run the installer when you are ready. MultiSeat never installs in the middle of a game.
 
 Preferences live in %LOCALAPPDATA%\MultiSeat\Studio. Saved launcher passwords use Windows DPAPI. Anyone with access to your unlocked account could reuse a saved sign-in. Clipboard sharing is off by default. When enabled, both desktops can read the clipboard even when the viewer is hidden.
 

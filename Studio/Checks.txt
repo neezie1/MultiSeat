@@ -1,4 +1,4 @@
-MultiSeat 1.11.3 beta | Desktop and account checks
+MultiSeat 1.11.4 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -212,3 +212,13 @@ Limitations
 
 Navigation checks cover the full and compact layouts. Exit 153 covers
 CPU chart hit testing before sampling and after range and width changes.
+Exit 154 covers immediate startup and shortcut checks, overlap suppression,
+automatic check opt-out, manual checks, the Desktop 2 settings page and
+recovery after a failed request. These checks use a simulated update feed.
+Exits 155 to 159 cover saved viewer preferences, session polling, initial
+viewer size, Windows performance flags and audio mode. The offscreen
+control checks desktop resolution, colour depth, sizing and scaling.
+No live Roblox frame rate or gathering throughput is measured here.
+Exit 160 checks that launcher exit requires both visible app windows.
+Exits 161 and 162 check protected app exclusions, ownership and session
+boundaries for requests to close optional Desktop 2 windows.
