@@ -1,0 +1,84 @@
+MultiSeat 1.11.2 beta  |  Bee Swarm Simulator  |  Windows x64
+
+Start here
+
+1. Install the MSI. When upgrading, finish your game, save work on
+   Desktop 2, close any open launchers and quit MultiSeat from the tray.
+2. Choose Set up. Keep your Windows account or select a local standard
+   account for the apps. Select the apps and click Save and continue.
+3. Enable Desktop 2 if prompted, then open it. Windows may ask for your
+   sign-in. Use the current Windows account for the viewer.
+4. Inside Desktop 2, open MultiSeat - Bee Swarm. If you chose another
+   user, sign in as that user in the launcher. Check Run as before
+   launching. Use Get or Browse if an app is missing.
+5. After Bee Swarm loads, choose Start in Revolution. Close any idle
+   copy of Revolution on your main desktop first.
+
+Use the profile menu in Next launch to switch saved settings. The panel
+shows your choices as you go through setup. Open apps stay signed in.
+
+Viewer controls
+
+Ctrl+1 to Ctrl+4 switch pages outside editing and sign-in. F1 opens Help.
+Use Settings > Privacy for clipboard sharing and saved sign-ins.
+
+Mini view keeps Desktop 2 above your other windows. Drag its title bar
+to move it. Full view restores the previous size. The game keeps the
+same resolution. Hide to tray or X hides the viewer while connected.
+Click the tray icon to return. Right-click to open the dashboard.
+Disconnect and Quit can interrupt the game. Shut down Desktop 2
+signs out that Windows session and closes its apps. Save work first.
+
+Profiles and accounts
+
+Windows allows one connected local child session. Profiles select
+how apps launch in that shared desktop. Changing profiles cannot move
+a running game to another account. Close the old apps, choose the new
+profile and open MultiSeat - Bee Swarm inside Desktop 2 again.
+The Windows account, Roblox sign-in and Revolution preset are separate.
+
++ Create New Desktop Account opens Other users in Windows Settings.
+Create a standard local user with a password. Return to MultiSeat and
+select it. Sign in to that user once to install missing apps if needed.
+Both Start and desktop shortcuts respect your selected profile.
+
+Display and resources
+
+Use 1920 x 1080 for AI Gather. MultiSeat requests 100% scaling inside
+Desktop 2. Check Windows display settings if detection fails. Optimise
+pauses background charts. Optional frame saving requires a graphics test.
+Disable frame saving if detection suffers. Both desktops share CPU,
+graphics and RAM. Process status does not measure macro progress.
+
+Privacy and requirements
+
+This unsigned beta includes the .NET Desktop runtime. The x86 app runs
+on x64 Windows with child sessions and the Microsoft RDP client control.
+Run MultiSeat normally. Changing the PC-wide child-session setting needs
+administrator approval. Network Remote Desktop is not required.
+Roblox and Revolution are separate downloads. Follow their service rules.
+
+The local session shares files and settings with the parent Windows
+user. Clipboard sharing starts off. When enabled, apps on both desktops
+can read copied data even when hidden. Avoid copying secrets.
+Profiles and theme preferences stay in %LOCALAPPDATA%\MultiSeat\Studio.
+Optional launcher passwords use Windows DPAPI for the signed-in user.
+Anyone with access to an unlocked session can reuse a saved sign-in.
+Do not share your AppData folder. Share only the installer.
+
+Updates
+
+The main dashboard checks github.com/neezie1/MultiSeat for updates on
+startup and every 12 hours. Change this in Settings > Updates. GitHub
+sees your IP address and app version. No profiles or passwords are sent.
+Save installer checks the release signature and installer hash. Save to a
+local NTFS drive. Open the saved installer yourself after signing out of
+Desktop 2 and quitting MultiSeat. This beta has no Authenticode signature.
+
+Remove saved data via Settings > App data > Reset data before uninstalling. Quit
+from the tray and uninstall from Windows Installed apps. Disabling
+child sessions is optional and affects other programs on this PC.
+
+https://learn.microsoft.com/windows/win32/termserv/child-sessions
+https://www.roblox.com/download
+https://revolutionmacro.com/download

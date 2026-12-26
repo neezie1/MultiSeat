@@ -1,0 +1,21 @@
+# Publishing a MultiSeat update
+
+Use PowerShell 7 on Windows. The official feed is the latest published GitHub release in neezie1/MultiSeat. Only publish a build intended for all beta users on this feed.
+
+1. Increment the three-part version in Studio.csproj and Installer.wxs together. Update the displayed diagnostics version and release notes. Use a fresh checkout, .NET 10 and WiX 5.0.2.
+2. Run ./Studio/Build.ps1. Check both self-tests, inspect the MSI payload and verify the shortcuts. Keep unrelated executables, profiles and personal data out of the repository.
+3. Copy the finished MSI into a separate release directory as MultiSeat-X.Y.Z-beta-x64.msi. Finalise all changes to the installer before signing the manifest.
+4. From the maintainer account run ./New-ReleaseManifest.ps1 -Installer <path-to-msi>. It reads the existing Windows CNG signing key and writes MultiSeat.json beside the MSI. Only the public key belongs in this repository. The manifest signature is separate from Windows Authenticode signing.
+5. Push the reviewed source. Create a GitHub draft release targeting the exact commit with the tag vX.Y.Z. Upload both the MSI and MultiSeat.json before publishing. Compare uploaded file digests against the local files. Publish the draft as Latest. GitHub prereleases are excluded from the latest download route.
+6. Run the published MultiSeat.exe --verify-release and check the process exit code. Zero confirms the app downloaded and verified its public release without executing the installer.
+
+Keep a secure, encrypted backup of the signing key outside Git. Changing the public key prevents older clients from accepting new manifests unless a transition build was distributed first. Forks must replace both the repository address and the verification key, and use their own installer identity.
+
+## Release checks for 1.11.2
+
+- Clean preview build, zero compiler warnings or errors, 32 UI renders and selected light and dark visual checks.
+- Tested keyboard-focusable controls, CPU range selection, settings categories, profile filtering, setup changes, app discovery and path disclosure in the offline harness.
+- Verified signed test data and rejected an unrelated signing key, altered metadata, malformed versions, untrusted destinations, truncated files and hash mismatches.
+- Seven MSI payload files matched the release build. Verified the Start and desktop launch shortcuts.
+- Portable preflight passed. Two runs each of --check and --stress on the extracted MSI executable returned zero.
+- Clean installation, upgrade from an earlier installed version, Windows sign-in and live game operation have not been tested for this beta.

@@ -1,0 +1,17 @@
+bin/
+obj/
+output/
+.wix/
+.vs/
+*.user
+*.msi
+*.zip
+*.pfx
+*.key
+*.pem
+*.wixpdb
+MultiSeat.json
+**/runs/
+**/preview-sandbox/
+**/profiles.json
+**/theme.json

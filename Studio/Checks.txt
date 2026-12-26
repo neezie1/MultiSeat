@@ -1,0 +1,211 @@
+MultiSeat 1.11.2 beta | Desktop and account checks
+
+Run MultiSeat.exe --check and --stress as a standard Windows user.
+A zero exit code indicates success. Both modes use temporary test data.
+The viewer probe runs off screen without signing in or launching games.
+The setup checks cover account selection, unavailable accounts, shortcut
+routing, theme persistence, preserving drafts, live launch summaries and app discovery.
+Exit 146 covers the account list, 147 covers launcher arguments, 148
+covers app status and account mismatches, and 149 covers mini view bounds.
+Exit 150 covers manifest signatures, version handling, download host
+restrictions and damaged installers. With internet access, --verify-release
+checks the public manifest and downloads the matching MSI to a temporary
+stream without running it. Exit 151 means the published version differs,
+and 152 means the fetch or verification failed.
+Exit 61 covers UI flows. Results from older versions follow.
+
+MultiSeat 1.10.1 beta | Launcher checks
+
+--check exercises setup, returning users, the current-user app review
+and missing, partial and complete installations using temporary files.
+Exit 145 covers process and window detection. Exit 143 indicates incorrect shortcut routing. Exit 144 indicates an
+error matching a process to its Windows account. Exit 61 indicates a
+setup or launcher UI regression. The tests never start third-party apps.
+For a live check on another PC, use the instructions in Readme.txt.
+The older results below apply to the versions named in their headings.
+
+MultiSeat 1.9.1 beta | Display checks
+
+Exit 141 indicates that the installed Windows client did not confirm
+both 100% scale requests before connecting. This probe never signs in.
+Check the actual scale inside Desktop 2 after connecting. Exit 142
+indicates a regression in the setup resolution choice.
+
+MultiSeat 1.9 beta | Performance regression checks
+
+Use --check and --stress as described below. A failure produces a
+nonzero exit code. 100-105 cover app matching and process lifetime,
+106-107 cover 10,000 viewer sizes plus an empty area, and 108-113
+cover chart drawing reuse and invalidation. The viewer probe tests
+frame saving when hidden before connection, including restoration.
+Async setup tests include changing screens before a scan finishes.
+
+MultiSeat 1.8.1 beta | Additional regression tests
+
+MultiSeat.exe --check includes interrupted graphics testing, cross-desktop
+profile edits, unreadable JSON, same-version edits, session verification
+timing and sign-out gating. No actual app launch or sign-out is required.
+MultiSeat.exe --stress runs without a viewer. It compares the alert logic
+with a reference model, checks connection timing, and races four writers
+against one temporary profile file. Run as a standard Windows user.
+
+Exit codes for --stress
+0 pass, 81-83 session checks, 84 sign-out guard, 85 app alerts,
+86 capacity, 87 concurrent writes, 88-90 damaged data, 91 snapshot,
+92 unexpected extra file, 93 unexpected exception, 94-95 revision conflict.
+
+MultiSeat 1.8 beta | Windows x64 | 32-bit app
+
+Run MultiSeat.exe --check as a standard user. Exit code 0 means success.
+This exercises an offscreen viewer control without connecting or signing in.
+Release 1.8 adds the following automated cases.
+- All 16 pairs of app-presence states, delayed alerts, interruptions,
+  repeat suppression, application returns and session changes.
+- Compatibility with earlier window settings and opt-in persistence.
+- 108 template round trips. Verify account names, profile names and
+  clipboard access do not travel. Reject 14 invalid inputs including
+  duplicated keys, unknown properties, oversized files and missing fields.
+- Exercise duplicate profile naming, alerts on/off, missing installations
+  and launching button availability with only one test file present.
+
+No live upgrade, sign-in, game session, long-term alert delivery, or
+performance improvement is certified by these checks. The following
+development notes are historical. Measurements apply to those builds.
+
+MultiSeat 1.7 beta | Historical release checks
+
+Built using .NET 10.0.14 on Windows 11 Pro x64.
+Run MultiSeat.exe --check as a standard user. Exit code 0 means all checks passed.
+
+Live display tests for 1.7
+- On the installed 1.5 app with gameplay, 12-sample Windows RemoteFX
+  output means were 32.01 FPS open and 31.85 FPS hidden. This measures
+  the RDP stream, not the game's internal frame rate.
+- Used a separate temporary child session at 1280 x 720 for development
+  builds. A moving test pattern counted its own paint callbacks. We
+  sampled the local child session's Output Frames/Second counter over
+  three seconds per stage, following a 1.1-second settling interval.
+- 32-bit client on 64-bit Windows, one cycle
+    Open                              31.04 FPS
+    Standard hide                     31.90 FPS
+    Minimise outer form               32.09 FPS
+    Restored                          32.19 FPS
+    Minimise embedded RDP control      0.00 FPS
+    Restore embedded RDP control      31.83 FPS
+    Hide control only                 32.04 FPS
+    Small clipped control             31.92 FPS
+  Paint count increased from 4617 to 4753 during the control-minimise
+  interval. The restored display was visually checked. This short test
+  did not measure screen capture, overnight reliability or CPU savings.
+- 64-bit build on the same PC, two control-minimise cycles
+  Hidden means were 32.10 and 32.17 FPS. Restored means were 31.78
+  and 31.83 FPS. The system-wide RDP preferences were left unchanged.
+  The shipped build targets x86 for the app and x64 for Windows setup.
+- Trial session signed out. No games or macros launched in the trial.
+  Test motion code, shortcuts and development logs are excluded.
+- Release checks include restoring the embedded control repeatedly,
+  turning off the mode while hidden, saving the preference and rejecting
+  invalid, static, insufficiently reduced or poorly recovered readings.
+  The live measurement harness ran separately from the final settings
+  dialog. The final installation and a live Revolution run remain untested.
+
+Background mode checks introduced in 1.6
+- Verified 64 combinations of dashboard visibility, minimised state, page,
+  focus, hidden viewer and optimisation preference. Tested pausing and
+  restoring sampling in an off-screen dashboard.
+- Migrated a settings file without the new preference. Optimise defaulted
+  to on. Saved the off setting and verified it survived reopening.
+- Checked the timer intervals for connecting, visible, hidden with events,
+  hidden without event support and hidden with optimisation disabled.
+- The preview probe registered with Windows in 10 out of 10 hide cycles.
+  Simulated disconnect notifications for a different session left the
+  15-second timer unchanged. A matching notification scheduled a check
+  after 250 ms. The notification itself did not close the viewer.
+- Reviewed Settings and Overview previews. No live disconnect or game
+  performance comparison was attempted on 1.6. The reduced check count
+  is a scheduling change. CPU savings and FPS are unmeasured.
+
+Regression checks
+- First-run routing for all eight combinations of local/remote, direct
+  viewer launch and profile file presence. Off-screen wizard navigation,
+  invalid username, deselecting all apps, back navigation, saving one
+  app, returning to Overview and all three missing-app launch states.
+- Used temporary test folders. Missing install folders, two candidate
+  versions, updated selection after a file disappears and direct install.
+- Windows user checks for enabled, disabled, locked, privileged, linked
+  and guest account flags, current account and malformed names. A read-only
+  check recognised an existing separate standard account on the test PC.
+- DPAPI test with a synthetic value. Saved, reopened, compared, replaced,
+  rejected a wrong account ID and corrupt data, then forgot one and all.
+  Verified the test value was absent in plaintext in the protected file.
+  Verified launcher arguments for all three app selections without starting
+  another user process or passing a password on the command line.
+- Viewer probe cycles repeated ten times in the simulated online state per
+  display/clipboard combination. The RDP control was never connected.
+- Off-screen visual review of setup, launcher, profiles, overview, and
+  settings, including selected compact layouts. Tested on Windows 11 Pro.
+
+- Profile clipboard setting persistence, isolation between profiles and
+  migration from an older profile with no clipboard preference.
+- RedirectClipboard on and off at all three resolutions. The offline
+  ActiveX control returned the requested flag in each case. Drive, printer,
+  smart card and port redirection stayed off. No clipboard data was read.
+- Off-screen Windows dashboard. Minimising to tray hid the dashboard and
+  stopped chart sampling. Taskbar mode left it minimised. Both restored.
+  Closing hid the dashboard. The tray menu populated with a test icon.
+- Window preference default, save, reload and malformed file fallback.
+- Viewer minimise command and restore before and after simulating the
+  connected flag at each of the three sizes. No live RDP connection.
+- Viewer system-close callback, hidden state and restore with an offline
+  RDP control. This checks form behaviour without disconnecting live apps.
+- Session guard cases including console, stale ID, remote caller, unknown
+  state, active child and disconnected child. No destructive sign-out.
+- Defaults, valid save and reload, replacing settings and malformed JSON recovery.
+- Profile create, edit, select, delete and reload, stale writes, duplicates,
+  malformed input, invalid app choices and preserving the final profile.
+- Separate settings and profiles. No inclusion of local profiles in ZIP.
+- Local username validation, rejected network paths and mismatched filenames.
+- Local child mode and device redirection readback without calling Connect.
+- RDP control configured at 1280x720, 1600x900 and 1920x1080.
+- Navigation and profile editor smoke checks and visual review at two sizes.
+
+Package verification
+- Published with .NET 10. Ran --check on the release executable and on
+  the app extracted from the portable ZIP.
+- Extracted the MSI payload with WiX. Verified all seven files against
+  the distribution directory by SHA-256.
+- Portable and source ZIPs passed integrity checks. Both use an explicit
+  list of release files and exclude profiles, passwords and local logs.
+  The installer and archives passed a local Defender scan.
+
+Earlier live checks (1.2 and prototype only)
+- Reconnected to an existing local child session on Windows 11 Pro.
+  Used the viewer X, then restored the live game from the dashboard menu.
+- Used the dashboard X with both windows open. After more than 40 seconds
+  hidden, the child session was active with the same Roblox and Revolution
+  processes. Relaunching with --viewer restored the game. The character
+  position and honey total had changed. Hide to tray hid the viewer again.
+- Original connection prototype demonstrated independent app input and game
+  movement during a 40-second main-window focus test.
+
+Installer revision 1.5.1
+- The original 1.5.0 MSI installed successfully. The installed application
+  opened from Program Files and responded. Reopening that original package
+  performed maintenance. The revised installer adds a wizard, progress
+  and completion screens with an optional launch action.
+- The revised wizard and launch action have not been run end to end.
+
+Limitations
+- No live alternate-account authentication or real password was used for
+  this release. The simulated launcher test does not verify Windows logon.
+- No Windows user was created or changed. A clean machine installation,
+  upgrade, uninstall and third-party downloads were not exercised.
+- Live clipboard transfers were not tested. Windows policy may limit sharing.
+- Version 1.6 was tested offline to preserve the active 1.5 connection.
+  The earlier live check used an existing Windows session. A new installation with
+  fresh accounts, deliberate disconnect during play and actual sign-out
+  were not tested. The short tray check does not establish overnight stability.
+- No guarantee of compatibility on another machine or of continued input
+  after disconnect, minimise, display power-off or extended idle time.
+- Unsigned binary. No third-party security audit.
+

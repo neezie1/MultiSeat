@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+using Drawing=System.Drawing;
+namespace Studio;
+internal record WindowPreferences(bool MinimiseToTray=true,bool OptimizeHidden=true,bool SaveFrames=false,bool AppAlerts=false){
+    internal static string PathFor(string folder)=>System.IO.Path.Combine(folder,"window.json");
+    internal static WindowPreferences Load(string folder){
+        try{
+            var file=new System.IO.FileInfo(PathFor(folder));
+            if(file.Exists&&file.Length<=512&&!file.Attributes.HasFlag(System.IO.FileAttributes.ReparsePoint))
+                return System.Text.Json.JsonSerializer.Deserialize<WindowPreferences>(System.IO.File.ReadAllText(file.FullName))??new();
+        }catch(Exception e) when(e is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException){}
+        return new();
+    }
+    internal void Save(string folder){
+        System.IO.Directory.CreateDirectory(folder);
+        if(System.IO.File.GetAttributes(folder).HasFlag(System.IO.FileAttributes.ReparsePoint))throw new System.IO.IOException();
+        var temp=System.IO.Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
+        using(var stream=new System.IO.FileStream(temp,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.None))
+            System.Text.Json.JsonSerializer.Serialize(stream,this);
+        try{System.IO.File.Move(temp,PathFor(folder),true);}
+        finally{if(System.IO.File.Exists(temp))System.IO.File.Delete(temp);}
+    }
+}
+
+public partial class Shell {
+    volatile WindowPreferences windowOptions;
+    WindowState previousState=WindowState.Normal;
+    volatile bool hideWhenReady;
+    internal static string Elapsed(long seconds)=>seconds>=3600?$"{seconds/3600}h {seconds/60%60:00}m":seconds>=60?$"{seconds/60}m {seconds%60:00}s":$"{seconds}s";
+    bool CanHide()=>tray!=null&&!remote&&!quitting&&!shutdown;
+    nint WindowMessage(nint hwnd,int message,nint wParam,nint lParam,ref bool handled){
+        if(Viewer.IsMinimize(message,wParam)&&windowOptions.MinimiseToTray&&CanHide()){
+            handled=true;
+            HideAll();
+        }
+        return 0;
+    }
+    internal static bool ShouldSample(bool visible,bool minimized,bool overview,bool active,bool optimize)=>
+        visible&&!minimized&&overview&&(active||!optimize);
+    bool SamplingAllowed=>ShouldSample(IsVisible,WindowState==WindowState.Minimized,Menu.SelectedIndex==0,
+        IsActive,windowOptions.OptimizeHidden);
+    void UpdateSampling(){
+        if(!IsLoaded)return;
+        bool sample=SamplingAllowed;
+        bool paused=!sample&&IsVisible&&WindowState!=WindowState.Minimized&&Menu.SelectedIndex==0;
+        if(plot.Paused!=paused){plot.Paused=paused;plot.InvalidateVisual();}
+        cpuHeading.Text=paused?"CPU paused":"CPU activity";
+        if(sample){
+            if(!pulse.IsEnabled){nextPoll=0;stats.Reset();stats.Sample();pulse.Start();Refresh();}
+        }else{
+            pulse.Stop();if(!paused)stats.Reset();plot.Selected=-1;
+
+        }
+    }
+    void OnWindowState(){
+        if(WindowState==WindowState.Minimized){
+            if(windowOptions.MinimiseToTray&&CanHide())HideAll();
+        }else previousState=WindowState;
+        UpdateSampling();
+    }
+    void WindowSettings(){
+        Copy("Window behaviour",true);
+        var options=new StackPanel{Orientation=Orientation.Horizontal};
+        RadioButton Option(string title){
+            var button=new RadioButton{Content=title,Style=(Style)FindResource("WindowOption"),GroupName="Minimise"};
+            System.Windows.Automation.AutomationProperties.SetName(button,"Minimise dashboard to "+title);
+            options.Children.Add(button);
+            return button;
+        }
+        var toTray=Option("System tray");
+        var toTaskbar=Option("Taskbar");
+        var group=new Border{Background=Graphic.Ink("EFF1F5"),Padding=new Thickness(3),CornerRadius=new CornerRadius(10),Child=options,VerticalAlignment=VerticalAlignment.Center};
+        var details=Row("\uE921","Minimise dashboard to","",group);
+        void Describe(){
+            toTray.IsChecked=windowOptions.MinimiseToTray;
+            toTaskbar.IsChecked=!windowOptions.MinimiseToTray;
+            details.Text=windowOptions.MinimiseToTray?
+                "Hide both windows and keep Desktop 2 connected. Click the orange tray icon to return.":
+                "Keep the dashboard on the taskbar and leave the viewer where it is.";
+        }
+        Describe();
+        void Save(bool trayMode){
+            var next=windowOptions with{MinimiseToTray=trayMode};
+            if(next==windowOptions)return;
+            try{next.Save(dataFolder);windowOptions=next;}
+            catch{Alert("Could not save this choice. Check access to Local AppData.");}
+            Describe();
+        }
+        toTray.Checked+=(_,_)=>Save(true);
+        toTaskbar.Checked+=(_,_)=>Save(false);
+        var saving=new CheckBox{Content="Optimise",IsChecked=windowOptions.OptimizeHidden,
+            Padding=new Thickness(7,0,0,0),Margin=new Thickness(10,3,10,3),VerticalContentAlignment=VerticalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Center,Cursor=Cursors.Hand};
+        System.Windows.Automation.AutomationProperties.SetName(saving,"Pause unfocused Overview updates and reduce hidden viewer checks");
+        saving.Click+=(_,_)=>{
+            var next=windowOptions with{OptimizeHidden=saving.IsChecked==true};
+            try{next.Save(dataFolder);windowOptions=next;}
+            catch{saving.IsChecked=windowOptions.OptimizeHidden;Alert("Could not save background settings.");return;}
+            PostViewer(v=>v.SetConserve(next.OptimizeHidden));UpdateSampling();Refresh();
+        };
+        Row("\uE945","Background mode","Pause inactive charts and check hidden sessions less often.",saving);
+        if(!remote){
+            Row("\uE7ED","App exit alerts","Notify if Roblox or Revolution disappears for two checks.",
+                Secondary(windowOptions.AppAlerts?"Disable alerts":"Enable alerts",ToggleAlerts));
+            bool enabled=windowOptions.SaveFrames;
+            Row("\uE7F4","Frame saving on hide",enabled?
+                "Turn off if your macro misses screen changes.":
+                "Pause the macro and test with a moving scene open.",
+                enabled?ActionButton("Turn off",()=>SaveFrameMode(false)):ActionButton("Test graphics",StartFrameTest));
+        }
+        Panel.Children.Add(new Border{Height=22});
+    }
+    void SaveFrameMode(bool enabled){
+        var next=windowOptions with{SaveFrames=enabled};
+        try{next.Save(dataFolder);windowOptions=next;}
+        catch{
+            if(!enabled)PostViewer(v=>v.StandardFrames());
+            Alert("Could not save frame settings. Check access to Local AppData.");
+            return;
+        }
+        PostViewer(v=>{if(enabled)v.EnableReducedFrames();else v.StandardFrames();});
+        if(Menu.SelectedIndex==3)Go(3);
+        Refresh();
+    }
+    void StartFrameTest(){
+        if(viewer is not {Online:true,TestingFrames:false,Failed:false}){
+            Alert("Open Desktop 2 and wait for it to connect before testing.");
+            return;
+        }
+        PostViewer(v=>v.TestFrames());
+    }
+    Forms.NotifyIcon? tray;
+    Forms.ContextMenuStrip? trayList;
+    Drawing.Icon? trayIcon;
+    RegisteredWaitHandle? wake;
+    EventWaitHandle? signal,viewerSignal;
+    RegisteredWaitHandle? viewerWake;
+    bool quitting,shutdown,signingOut,disconnecting,hinted;
+    volatile Viewer? viewer;
+    record Command(string Title,Action Execute,bool Enabled=true,bool Group=false,bool Danger=false);
+    readonly List<(EventWaitHandle Signal,RegisteredWaitHandle Wait)> launcherWakes=new();
+    void SetupLauncherWake(){
+        // Session-local, per-user requests can show a launch review only.
+        // Never start an app or use a saved sign-in from a wake event.
+        for(int i=0;i<=3;i++){
+            int request=i;
+            var ev=new EventWaitHandle(false,EventResetMode.AutoReset,Program.WakeName+(i==0?"":"-Apps"+i));
+            var wait=ThreadPool.RegisterWaitForSingleObject(ev,(_,_)=>Dispatcher.InvokeAsync(()=>{
+                if(!IsLoaded||quitting||shutdown)return;
+                if(authenticating||editing||!Root.IsEnabled||!IsEnabled){
+                    if(IsEnabled)Activate();
+                    return;
+                }
+                Restore();
+                // A normal shortcut must always discard a previous one-time override.
+                OpenLaunchReview(request);
+            }),null,Timeout.Infinite,false);
+            launcherWakes.Add((ev,wait));
+        }
+    }
+    void SetupTray(){
+        if(!production)return;
+        if(remote){
+            try{SetupLauncherWake();}
+            catch{DisposeTray();Alert("Choose this launcher on the taskbar to reopen it.");}
+            return;
+        }
+        try{
+            trayIcon=Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+            if(trayIcon==null)throw new InvalidOperationException();
+            trayList=new Forms.ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=false,Font=new Drawing.Font("Segoe UI",10)};
+            trayList.Items.Add("MultiSeat");
+            trayList.Opening+=(_,_)=>PopulateTray();
+            tray=new Forms.NotifyIcon{Text="MultiSeat",Icon=trayIcon,ContextMenuStrip=trayList,Visible=true};
+            tray.MouseClick+=(_,e)=>{
+                if(e.Button!=Forms.MouseButtons.Left)return;
+                if(viewer is {Parked:true,Online:true,Failed:false,IsDisposed:false,IsHandleCreated:true}
+                    &&!disconnecting&&!signingOut&&!shutdown&&!quitting)ConnectOrShow();
+                else Restore();
+            };
+            tray.BalloonTipClicked+=(_,_)=>Restore();
+            signal=new EventWaitHandle(false,EventResetMode.AutoReset,Program.WakeName);
+            wake=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>Dispatcher.InvokeAsync(Restore),null,Timeout.Infinite,false);
+            viewerSignal=new EventWaitHandle(false,EventResetMode.AutoReset,Program.WakeName+"-Viewer");
+            viewerWake=ThreadPool.RegisterWaitForSingleObject(viewerSignal,(_,_)=>Dispatcher.InvokeAsync(ConnectOrShow),null,Timeout.Infinite,false);
+            Application.Current.SessionEnding+=(_,_)=>shutdown=true;
+        }catch{DisposeTray();Alert("Tray unavailable. Keep the dashboard open while using Desktop 2.");}
+    }
+    void DisposeTray(){
+        foreach(var pair in launcherWakes){pair.Wait.Unregister(null);pair.Signal.Dispose();}
+        launcherWakes.Clear();
+        viewerWake?.Unregister(null);viewerWake=null;viewerSignal?.Dispose();viewerSignal=null;
+        wake?.Unregister(null);wake=null;signal?.Dispose();signal=null;
+        if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}
+        trayList?.Dispose();trayList=null;trayIcon?.Dispose();trayIcon=null;
+    }
+    void Restore(){
+        if(quitting||shutdown)return;
+        if(WindowState==WindowState.Minimized)WindowState=previousState;
+        if(!IsVisible)Show();
+        if(production)Activate();
+        if(!editing&&(Reload()||Menu.SelectedIndex<0))Go(Menu.SelectedIndex<0?4:Menu.SelectedIndex);
+        Refresh();
+    }
+    void NotifyHidden(){
+        if(tray==null||hinted)return;
+        hinted=true;
+        tray.ShowBalloonTip(3500,"MultiSeat is in the system tray","Click to return to a hidden session. Right-click for the dashboard and session controls.",Forms.ToolTipIcon.Info);
+    }
+    void HideDashboard(){
+        if(tray==null)return;
+        Hide();UpdateSampling();NotifyHidden();
+    }
+    void PostViewer(Action<Viewer> action){
+        if(viewer is not {IsDisposed:false,IsHandleCreated:true} v)return;
+        try{v.BeginInvoke(new Action(()=>{if(!v.IsDisposed)action(v);}));}catch(InvalidOperationException){}
+    }
+    void HideAll(){
+        if(tray==null)return;
+        if(opening){hideWhenReady=true;PostViewer(v=>v.Park());}
+        HideDashboard();
+    }
+    void OnViewerChanged(){
+        Dispatcher.InvokeAsync(()=>{
+            if(quitting||shutdown)return;
+            SyncMonitoring();UpdateSampling();Refresh();
+            if(viewer is {Failed:true} bad)lastViewer=TimeNote(bad.FailureNote);
+            if(viewer?.Parked==true){
+                if(viewer.Failed)tray?.ShowBalloonTip(6000,"Desktop 2 needs attention","Open MultiSeat to check the connection.",Forms.ToolTipIcon.Warning);
+                else NotifyHidden();
+            }
+        });
+    }
+    void ConnectOrShow(){
+        if(disconnecting||quitting||signingOut)return;
+        hideWhenReady=false;
+        if(viewer!=null){PostViewer(v=>v.Reveal());return;}
+        if(!Program.Busy())Restore();
+        StartViewer(this,new RoutedEventArgs());
+    }
+    void AskDisconnect(){
+        if(!opening||disconnecting||signingOut||quitting)return;
+        var target=viewer;
+        if(!Confirm("Disconnect viewer?","This ends the display connection. Roblox may close and the macro may stop.\n\nTo keep the game running, choose No and use Hide to tray."))return;
+        if(!opening||target==null||target!=viewer||signingOut||disconnecting||quitting)return;
+        disconnecting=true;Refresh();
+        PostViewer(v=>v.EndConnection());
+    }
+    bool Confirm(string title,string body){
+        return (IsVisible?MessageBox.Show(this,body,title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No):
+            MessageBox.Show(body,title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No))==MessageBoxResult.Yes;
+    }
+    void EndApp(){
+        if(changing||authenticating||signingOut||disconnecting||quitting)return;
+        if(opening){
+            if(viewer is not {IsHandleCreated:true}){Restore();Alert("Please wait until the viewer is ready.");return;}
+            var target=viewer;
+            if(!Confirm("Quit MultiSeat?","This will disconnect Desktop 2 and may close Roblox. Use Hide to tray to keep your connection open.\n\nQuit now?"))return;
+            if(target!=viewer){if(!opening){quitting=true;Close();}return;}
+            quitting=true;PostViewer(v=>v.EndConnection());return;
+        }
+        quitting=true;Close();
+    }
+    internal static bool MatchesViewer(bool opening,bool online,bool failed,bool verifying,int connectedId,int target)=>
+        !opening||(online&&!failed&&!verifying&&target>0&&connectedId==target);
+    bool OwnsTarget(int id){
+        var v=viewer;
+        return MatchesViewer(opening,v?.Online==true,v?.Failed==true,v?.Verifying==true,v?.SessionId??-1,id);
+    }
+    async void SignOutChild(int id){
+        if(signingOut||changing||disconnecting||!OwnsTarget(id)||!SessionActions.CanSignOut(id)||(!opening&&Program.Busy())){
+            Restore();Alert("Cannot verify Desktop 2. Sign out inside the viewer instead.");return;
+        }
+        if(!Confirm("Shut down Desktop 2?",$"Sign out of Desktop 2 (Windows session {id}) and close ALL its apps, including Roblox and Revolution? Unsaved work there may be lost.\n\nYour main desktop will stay signed in."))return;
+        if(!OwnsTarget(id)||(!opening&&Program.Busy())||id!=Program.Child||disconnecting||quitting||signingOut){
+            Restore();Alert("Desktop 2 changed. No sign-out requested.");return;
+        }
+        signingOut=true;
+        try{
+            var result=SessionActions.SignOut(id);
+            if(result!=0){
+                Restore();Alert(result<0?"Desktop 2 changed. No action taken.":$"Windows declined sign-out (code {result}). Sign out inside Desktop 2 instead.");return;
+            }
+            for(int i=0;i<40&&Program.Child==id;i++)await Task.Delay(500);
+            if(Program.Child!=id){
+                Restore();Alert("Desktop 2 signed out.");
+            }else {Restore();Alert("Sign-out still pending. Check Desktop 2 for unsaved work.");}
+        }finally{signingOut=false;Refresh();}
+    }
+    IEnumerable<Command> Commands(){
+        var v=viewer;
+        bool can=!changing&&!signingOut&&!disconnecting&&!quitting;
+        bool own=v!=null&&!v.IsDisposed&&v.IsHandleCreated;
+        int id=Program.Child;
+        bool outside=!opening&&Program.Busy();
+        yield return new("Open dashboard",Restore);
+        yield return new("Hide to tray",HideAll,can&&tray!=null&&(IsVisible||own&&!v!.Parked));
+        if(remote){yield return new("Close launcher",EndApp,can,true);yield break;}
+        yield return new(own||outside?"Show Desktop 2":id>0?"Reconnect to Desktop 2":"Open Desktop 2",ConnectOrShow,can&&(!opening||own),true);
+        if(own&&!v!.Parked)yield return new("Hide viewer",()=>PostViewer(view=>view.Park()),can&&!v.Failed);
+        if(own&&v!.Online&&!v.Failed){
+            yield return new(v.Mini?"Return to full view":"Mini view · Always on top",()=>PostViewer(view=>view.SetMini(!view.Mini)),can&&!v.Verifying&&!v.TestingFrames);
+            if(windowOptions.SaveFrames)yield return new("Turn off frame saving",()=>SaveFrameMode(false),can);
+            else yield return new(v.TestingFrames?"Testing display frames…":"Test background graphics…",StartFrameTest,can&&!v.TestingFrames);
+        }
+        yield return new("Session check",()=>{Restore();Go(4);},can&&!editing);
+        yield return new(windowOptions.AppAlerts?"Disable app exit alerts":"Enable app exit alerts",ToggleAlerts,can);
+        yield return new("Disconnect viewer...",AskDisconnect,can&&own);
+        yield return new("Shut down Desktop 2...",()=>SignOutChild(id),can&&!outside&&OwnsTarget(id)&&SessionActions.CanSignOut(id),true,true);
+        yield return new("Quit MultiSeat",EndApp,can&&(!opening||own),true);
+    }
+    void PopulateTray(){
+        if(trayList==null)return;
+        var items=trayList.Items;
+        while(items.Count>0){var old=items[0];items.RemoveAt(0);old.Dispose();}
+        var v=viewer;
+        string summary=v?.Verifying==true?"Verifying Desktop 2":v?.Online==true?$"{(v.Parked?"In tray":"Viewer open")}   ·   {v.Resolution}   ·   {Elapsed(v.ConnectedSeconds)}":"Desktop 2   ·   "+connection.Text;
+        if(v?.Online==true&&v.Parked&&windowOptions.OptimizeHidden)summary+="   ·   Optimised";
+        if(v?.Online==true&&v.ReduceFrames)summary+=v.OutputPaused?"   ·   Stream minimised":v.Parked?"   ·   Standard hide":"   ·   Frame saving on hide";
+        if(v?.Online==true&&v.ShareClipboard)summary+="   ·   Clipboard on";
+        items.Add(new Forms.ToolStripLabel(summary){Padding=new Forms.Padding(9,6,12,6),ForeColor=Drawing.Color.FromArgb(52,79,121)});
+        if(v?.Online==true&&v.FrameSummary.Length>0)items.Add(new Forms.ToolStripLabel(v.FrameSummary){Padding=new Forms.Padding(9,2,12,6)});
+        if(lastEvent!="No app exits reported")items.Add(new Forms.ToolStripLabel(lastEvent){Padding=new Forms.Padding(9,2,12,6)});
+        items.Add(new Forms.ToolStripSeparator());
+        foreach(var c in Commands()){
+            if(c.Group)items.Add(new Forms.ToolStripSeparator());
+            var entry=new Forms.ToolStripMenuItem(c.Title){Enabled=c.Enabled,Padding=new Forms.Padding(9,5,12,5)};
+            if(c.Danger)entry.ForeColor=Drawing.Color.Firebrick;
+            entry.Click+=(_,_)=>Dispatcher.InvokeAsync(c.Execute);
+            items.Add(entry);
+        }
+    }
+    void OpenControls(object sender,RoutedEventArgs e){
+        var menu=new ContextMenu{PlacementTarget=(FrameworkElement)sender,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,MinWidth=238,FontSize=14};
+        foreach(var c in Commands()){
+            if(c.Title=="Open dashboard")continue;
+            if(c.Group&&menu.Items.Count>0)menu.Items.Add(new Separator());
+            var item=new MenuItem{Header=c.Title,IsEnabled=c.Enabled,Padding=new Thickness(10,7,10,7)};
+            if(c.Danger)item.Foreground=Graphic.Ink("B12B21");
+            item.Click+=(_,_)=>Dispatcher.InvokeAsync(c.Execute);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen=true;
+    }
+}

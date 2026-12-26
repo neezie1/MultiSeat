@@ -1,0 +1,268 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Security;
+using System.Security.Cryptography;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Collections.Generic;
+namespace Studio;
+
+internal static class Quality {
+    static bool Same(SecureString pass,char[] expected){
+        var p=Marshal.SecureStringToGlobalAllocUnicode(pass);
+        try{
+            if(pass.Length!=expected.Length)return false;
+            for(int i=0;i<expected.Length;i++)if((char)Marshal.ReadInt16(p,i*2)!=expected[i])return false;
+            return true;
+        }finally{Marshal.ZeroFreeGlobalAllocUnicode(p);}
+    }
+    internal static int Run(string dir){
+        foreach(var work in new[]{new System.Drawing.Rectangle(0,0,1280,670),new(-1920,40,1920,1040),new(3840,-300,2560,1410)}){
+            var mini=Viewer.MiniBounds(work,new System.Drawing.Size(16,39),36);
+            if(!work.Contains(mini)||mini.Width<360||mini.Height-75!=(mini.Width-16)*9/16)return 149;
+        }
+        if(Shell.AddWindow(Shell.AppState.Missing,false)!=Shell.AppState.Background||
+            Shell.AddWindow(Shell.AppState.Background,true)!=Shell.AppState.Visible||
+            Shell.AddWindow(Shell.AppState.Visible,false)!=Shell.AppState.Visible||
+            Shell.WindowStateForApp("MultiSeat",-1)!=Shell.AppState.Missing)return 145;
+        if(Program.BeeSwarmRoute(false,false)!=(false,0)||Program.BeeSwarmRoute(false,true)!=(true,0)||
+            Program.BeeSwarmRoute(true,false)!=(false,0)||Program.BeeSwarmRoute(true,true)!=(false,0))return 143;
+        if(!DesktopAccounts.CheckPicker())return 146;
+        foreach(var n in new[]{"1","2","3"}){
+            if(Program.AppRequest(["--apps",n],true)!=0||Program.AppRequest(["--signed-in-apps",n],true)!=int.Parse(n)
+                ||Program.AppRequest(["--signed-in-apps",n],false)!=-1)return 147;
+        }
+        if(Program.AppRequest(["--signed-in-apps","0"],true)!=-1||Program.AppRequest(["--apps","4"],true)!=-1)return 147;
+        if(Shell.Assess(Shell.AppState.OtherUser,true,false)!=Shell.Availability.OtherUser||
+            Shell.Assess(Shell.AppState.Unverified,true,false)!=Shell.Availability.Unknown||
+            Shell.Assess(Shell.AppState.Missing,true,true)!=Shell.Availability.Conflict||
+            Shell.Assess(Shell.AppState.Visible,true,false)!=Shell.Availability.Open||
+            Shell.Assess(Shell.AppState.Background,false,false)!=Shell.Availability.Background)return 148;
+        using(var self=System.Security.Principal.WindowsIdentity.GetCurrent()){
+            if(self.User==null||!MacroGuard.SameUser(Environment.ProcessId,self.User)||
+                MacroGuard.SameUser(Environment.ProcessId,new System.Security.Principal.SecurityIdentifier("S-1-0-0")))return 144;
+        }
+        foreach(bool other in new[]{false,true})
+        foreach(bool direct in new[]{false,true})
+        foreach(bool exists in new[]{false,true})
+            if(Shell.FirstRun(other,direct,exists)==(other||direct||exists))return 43;
+        if(!LocalAccount.Eligible(0x10200,1,0)||LocalAccount.Eligible(0x200,2,0)||
+            LocalAccount.Eligible(0x202,1,0)||LocalAccount.Eligible(0x210,1,0)||
+            LocalAccount.Eligible(0x200,1,1)||LocalAccount.Eligible(0x200,0,0))return 44;
+        if(!Shell.AccountOK("Second User")||Shell.AccountOK("Name ")||Shell.AccountOK(" User")||
+            Shell.AccountOK("a@b.com")||Shell.AccountOK(new string('a',21)))return 45;
+        if(LocalAccount.Check(Environment.UserName,out _)!=null)return 46;
+        var store=new SignIns(dir);
+        const string id="S-1-5-21-11-12-13-1001",otherId="S-1-5-21-11-12-13-1002";
+        using var value=new SecureString();
+        var chars=Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToCharArray();
+        chars[1]='ñ';chars[2]='中';
+        try{
+            if(store.Any())return 47;
+            try{store.Save(id,value);return 48;}catch(ArgumentException){}
+            foreach(char letter in chars)value.AppendChar(letter);
+            store.Save(id,value);
+            if(!store.Exists(id)||store.Exists(otherId))return 49;
+            using(var copy=store.Open(id))if(!Same(copy,chars)||!copy.IsReadOnly())return 50;
+            var contents=File.ReadAllBytes(store.FileFor(id));
+            if(contents.AsSpan().IndexOf(Encoding.Unicode.GetBytes(chars))>=0)return 51;
+            File.WriteAllBytes(store.FileFor(otherId),contents);
+            try{using var wrong=store.Open(otherId);return 52;}catch(CryptographicException){}
+            File.WriteAllBytes(store.FileFor(id),new byte[]{1,2,3});
+            try{using var broken=store.Open(id);return 53;}catch(CryptographicException){}
+            store.Save(id,value);store.Forget(otherId);
+            if(store.Exists(otherId)||!store.Any())return 54;
+            var test=new LocalAccount("Test User",id);
+            for(int mask=1;mask<=3;mask++){
+                var start=Shell.LauncherStart(test,value,mask,Environment.ProcessPath!);
+                if(start.UseShellExecute||!start.LoadUserProfile||start.Domain!=Environment.MachineName||
+                    start.UserName!=test.Name||start.Password!=value||start.Arguments!=""||
+                    !start.ArgumentList.SequenceEqual(new[]{"--signed-in-apps",mask.ToString()}))return 55;
+            }
+            try{Shell.LauncherStart(test,value,4,Environment.ProcessPath!);return 56;}catch(InvalidOperationException){}
+        }finally{Array.Clear(chars);store.ForgetAll();}
+        if(store.Any())return 57;
+        var roblox=Path.Combine(dir,"Roblox","Versions");
+        var first=Path.Combine(roblox,"one");var second=Path.Combine(roblox,"two");
+        var rev=Path.Combine(dir,"Programs","RevolutionMacro");
+        var a=Path.Combine(first,"RobloxPlayerBeta.exe");var b=Path.Combine(second,"RobloxPlayerBeta.exe");
+        var c=Path.Combine(rev,"RevolutionMacro.exe");
+        try{
+            if(Shell.Detect(dir,0)!=null||Shell.Detect(dir,1)!=null||Shell.Detect(dir,-1)!=null)return 58;
+            foreach(var path in new[]{first,second,rev})Directory.CreateDirectory(path);
+            foreach(var path in new[]{a,b,c})File.WriteAllBytes(path,Array.Empty<byte>());
+            File.SetLastWriteTimeUtc(a,DateTime.UtcNow.AddDays(-1));
+            if(Shell.Detect(dir,0)!=b||Shell.Detect(dir,1)!=c)return 59;
+            File.Delete(b);
+            if(Shell.Detect(dir,0)!=a)return 60;
+        }finally{
+            foreach(var path in new[]{a,b,c})File.Delete(path);
+            foreach(var path in new[]{first,second,roblox,Path.Combine(dir,"Roblox"),rev,Path.Combine(dir,"Programs")})
+                if(Directory.Exists(path))Directory.Delete(path);
+        }
+        return 0;
+    }
+}
+public partial class Shell{
+    internal bool CheckFlow(string dir){
+        if(production||dataFolder!=dir)return false;
+        if(remote)return true;
+        IEnumerable<FrameworkElement> Children(FrameworkElement item){
+            yield return item;
+            foreach(var child in LogicalTreeHelper.GetChildren(item).OfType<FrameworkElement>())
+                foreach(var nested in Children(child))yield return nested;
+        }
+        void FinishScan(){
+            var limit=System.Diagnostics.Stopwatch.StartNew();
+            while(discovery is {IsCompleted:false}){
+                if(limit.Elapsed.TotalSeconds>8)throw new TimeoutException();
+                Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                System.Threading.Thread.Sleep(1);
+            }
+            discovery?.GetAwaiter().GetResult();
+        }
+        Button ButtonFor(string title){
+            if(remote)FinishScan();
+            return Children(Panel).Concat(Children(PageActions)).OfType<Button>().Single(b=>b.Content as string==title);
+        }
+        bool HasLaunch(){FinishScan();return Children(PageActions).OfType<Button>().Any(b=>b.Content is string t&&t.StartsWith("Launch "));}
+        void Click(string title)=>ButtonFor(title).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var original=model;
+        try{
+            testApps=dir;model=Profiles.Default(new());Go(1);
+            if(!CheckTheme())return false;
+            Go(0);
+            var ranges=Children(Overview).OfType<RadioButton>().Where(r=>r.GroupName=="CpuRange").ToArray();
+            if(ranges.Length!=2||!ranges.All(b=>b.Focusable&&b.IsTabStop)||launchPicker.Child is not Button {IsTabStop:true})return false;
+            ranges[0].IsChecked=true;if(plot.Span!=20)return false;
+            ranges[1].IsChecked=true;if(plot.Span!=60)return false;
+            Go(3);
+            void Category(string text)=>Children(Panel).OfType<RadioButton>().Single(b=>b.Content as string==text).IsChecked=true;
+            Category("Privacy");_=ButtonFor("Forget all");
+            Category("Display & system");_=ButtonFor("Edit profile");
+            Category("App data");_=ButtonFor("Reset data");
+            Category("Updates");_=ButtonFor("Check now");
+            if(ButtonFor("Save installer").Visibility!=Visibility.Collapsed)return false;
+            Category("Viewer");_=ButtonFor(windowOptions.AppAlerts?"Disable alerts":"Enable alerts");
+            var saved=model;
+            foreach(var title in new[]{"Pine","Coconut","Blue"})model=model.Update(-1,Current with{Name=title});
+            Go(1);
+            var filter=Children(Panel).OfType<TextBox>().Single();
+            filter.Text="pine";if(Children(Panel).OfType<Border>().Count(b=>b.Visibility==Visibility.Collapsed)<3)return false;
+            Click("Clear");if(filter.Text!="")return false;
+            model=saved;Go(1);
+            Click("Duplicate selected");
+            if(!editing)return false;
+            Click("Create and select");
+            if(model.Items.Length!=2||Current.Name!="Profile copy"||Current.ShareClipboard)return false;
+            Click("Duplicate selected");
+            Click("Create and select");
+            if(model.Items.Length!=3||Current.Name!="Profile copy 2")return false;
+            Go(4);
+            if(Program.Child<=0&&!ButtonFor("Save report").IsEnabled)return false;
+            bool previous=windowOptions.AppAlerts;
+            Click(previous?"Disable alerts":"Enable alerts");
+            if(WindowPreferences.Load(dir).AppAlerts==previous||watchTimer.IsEnabled)return false;
+            Click(previous?"Enable alerts":"Disable alerts");
+            if(WindowPreferences.Load(dir).AppAlerts!=previous)return false;
+            File.Delete(Profiles.FileName(dir));
+            model=Profiles.Default(new());Go(2);
+            if(showStep==null||Current.Account!=""||Current.ShareClipboard)return false;
+            if(Children(Panel).OfType<ComboBox>().Single().SelectedValue as string!="")return false;
+            var current=model;
+            model=model.Update(0,Current with{Account="MissingSeatTest"});
+            Go(2);
+            var account=Children(Panel).OfType<ComboBox>().Single();
+            if(account.SelectedValue as string!="MissingSeatTest")return false;
+            Click("Continue");
+            if(!Children(Panel).OfType<ComboBox>().Any())return false;
+            model=current;Go(2);
+            Click("Continue");
+            var boxes=Children(Panel).OfType<CheckBox>().ToList();
+            if(boxes.Count!=3||boxes[2].Visibility!=Visibility.Visible||boxes[2].IsChecked!=true)return false;
+            foreach(var box in boxes)box.IsChecked=false;
+            if(boxes[2].Visibility!=Visibility.Collapsed)return false;
+            bool PreviewSays(string text)=>Children(Panel).OfType<TextBlock>().Any(t=>t.Text==text);
+            if(!PreviewSays("None selected")||!PreviewSays("1280 × 720"))return false;
+            boxes[1].IsChecked=true;boxes[2].IsChecked=true;
+            if(!PreviewSays("1920 × 1080")||!PreviewSays("Revolution"))return false;
+            boxes[2].IsChecked=false;boxes[1].IsChecked=false;
+            Click("Save and continue");
+            if(Notice.Visibility!=Visibility.Visible||File.Exists(Profiles.FileName(dir)))return false;
+            boxes[0].IsChecked=true;
+            Click("Back");Click("Continue");
+            boxes=Children(Panel).OfType<CheckBox>().ToList();
+            if(boxes[2].IsChecked!=false||boxes[2].Visibility!=Visibility.Collapsed)return false;
+            boxes[1].IsChecked=true;
+            if(boxes[2].Visibility!=Visibility.Visible||boxes[2].IsChecked!=false)return false;
+            boxes[1].IsChecked=false;
+            Click("Save and continue");
+            if(Profiles.Load(dir).Active.Apps!=1||Current.Account!=""||Current.Width!=1280)return false;
+            Click("Go to overview");
+            if(Menu.SelectedIndex!=0)return false;
+            remote=true;launchMask=3;Go(2);
+            Go(1);FinishScan();
+            if(launchMask!=0||CommandBar.Visibility==Visibility.Visible||Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Launch both apps"))return false;
+            OpenLaunchReview(3);
+            if(HasLaunch())return false;
+            if(Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Use my saved profile instead")==false)return false;
+            if(!ButtonFor("Get Roblox Player").IsEnabled||!ButtonFor("Get Revolution Macro").IsEnabled)return false;
+            if(!downloads.SequenceEqual(new[]{"https://www.roblox.com/download","https://revolutionmacro.com/download"}))return false;
+            var mock=Path.Combine(dir,"Programs","RevolutionMacro");
+            Directory.CreateDirectory(mock);
+            string testFile=Path.Combine(mock,"RevolutionMacro.exe");
+            try{
+                File.WriteAllBytes(testFile,Array.Empty<byte>());
+                Click("Check again");
+                if(!ButtonFor("Launch Revolution").IsEnabled||!ButtonFor("Get Roblox Player").IsEnabled)return false;
+                var versions=Path.Combine(dir,"Roblox","Versions");
+                var game=Path.Combine(versions,"RobloxPlayerBeta.exe");
+                Directory.CreateDirectory(versions);
+                try{
+                    File.WriteAllBytes(game,Array.Empty<byte>());
+                    Click("Check again");
+                    if(!ButtonFor("Launch both apps").IsEnabled||!ButtonFor("Roblox only").IsEnabled)return false;
+                    bool PathShown()=>Children(Panel).OfType<TextBlock>().Any(t=>t.Text==game);
+                    var show=Children(Panel).OfType<Button>().First(b=>b.Content as string=="Show path");
+                    if(PathShown())return false;
+                    show.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if(!PathShown())return false;
+                    show.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if(PathShown())return false;
+                }finally{File.Delete(game);Directory.Delete(versions);Directory.Delete(Path.GetDirectoryName(versions)!);}
+            }finally{
+                File.Delete(testFile);Directory.Delete(mock);Directory.Delete(Path.GetDirectoryName(mock)!);
+            }
+            Click("Check again");
+            if(HasLaunch())return false;
+            launchMask=1;Go(2);
+            if(HasLaunch())return false;
+            launchMask=2;Go(2);
+            if(HasLaunch())return false;
+            var portable=Path.Combine(dir,"RevolutionMacro.exe");
+            try{
+                File.WriteAllBytes(portable,Array.Empty<byte>());
+                browsed[1]=portable;
+                Click("Check again");
+                if(!ButtonFor("Launch Revolution").IsEnabled||chosen[1]!=portable)return false;
+                File.Delete(portable);
+                Click("Check again");
+                if(HasLaunch())return false;
+            }finally{browsed[1]=null;File.Delete(portable);}
+            model=Profiles.Default(new());launchMask=3;Go(2);FinishScan();
+            if(Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Use my saved profile instead"))return false;
+            model=model.Update(0,Current with{Account="MissingSeatTest"});
+            OpenLaunchReview(0);
+            if(launchMask!=0||HasLaunch()||!ButtonFor("Use "+Environment.UserName+" once instead").IsEnabled)return false;
+            if(SameLaunchProfile(model))return false;
+            Go(0);
+            if(CommandBar.Visibility!=Visibility.Collapsed||PageActions.Children.Count!=0)return false;
+            return true;
+        }finally{
+            remote=false;launchMask=0;model=original;testApps=null;File.Delete(Profiles.FileName(dir));Go(0);
+        }
+    }
+}

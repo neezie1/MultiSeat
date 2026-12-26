@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net10.0-windows</TargetFramework>
+  <UseWPF>true</UseWPF>
+  <UseWindowsForms>true</UseWindowsForms>
+  <Nullable>enable</Nullable>
+  <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+  <SelfContained>true</SelfContained>
+  <PublishSingleFile>true</PublishSingleFile>
+  <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+  <DebugType>none</DebugType>
+  <AssemblyName>MultiSeat</AssemblyName>
+  <Version>1.11.2-beta.1</Version>
+  <Company>MultiSeat contributors</Company>
+  <ApplicationIcon>Mark.ico</ApplicationIcon>
+  <ApplicationManifest>app.manifest</ApplicationManifest>
+  <StartupObject>Studio.Program</StartupObject>
+ </PropertyGroup>
+ <ItemGroup><Resource Include="Mark.ico"/></ItemGroup>
+ <PropertyGroup Condition="'$(UiPreview)'=='true'"><DefineConstants>$(DefineConstants);UI_PREVIEW</DefineConstants></PropertyGroup>
+</Project>
