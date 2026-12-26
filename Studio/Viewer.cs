@@ -211,9 +211,9 @@ sealed partial class Viewer:Form {
     Rectangle normalBounds;
     bool wasMaximized;
     readonly Button miniButton=new(){Text="Mini view",Dock=DockStyle.Right,Width=102,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,Enabled=false};
-    readonly Button close=new(){Text="Disconnect",Dock=DockStyle.Right,Width=116,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(55,57,63),Cursor=Cursors.Hand};
+    readonly Button close=new(){Text="Disconnect",Dock=DockStyle.Right,Width=116,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(47,49,57),Cursor=Cursors.Hand};
     readonly Button help=new(){Text="Launch help",Dock=DockStyle.Right,Width=110,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
-    readonly Panel bar=new(){Height=48,Dock=DockStyle.Top,BackColor=Color.FromArgb(28,29,33)};
+    readonly Panel bar=new(){Height=48,Dock=DockStyle.Top,BackColor=Color.FromArgb(27,29,34)};
     internal static Rectangle MiniBounds(Rectangle work,Size chrome,int toolbar){
         int width=Math.Min(Math.Clamp(work.Width/3,440,700),Math.Max(16,work.Width-chrome.Width-24));
         int h=Math.Max(9,work.Height-toolbar-chrome.Height-24);
@@ -264,11 +264,11 @@ sealed partial class Viewer:Form {
         StartPosition=FormStartPosition.CenterScreen;
         ForeColor=Color.White;BackColor=Color.FromArgb(23,24,27);
         miniButton.FlatAppearance.BorderSize=0;
-        miniButton.BackColor=Color.FromArgb(43,50,64);
+        miniButton.BackColor=Color.FromArgb(42,44,51);
         miniButton.Click+=(_,_)=>SetMini(!Mini);
         close.FlatAppearance.BorderSize=0;
         close.Click+=(_,_)=>{if(failed||!live)EndConnection();else RequestDisconnect?.Invoke();};
-        var park=new Button{Text="Hide to tray",Dock=DockStyle.Right,Width=122,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(35,79,196),Cursor=Cursors.Hand,Enabled=true};
+        var park=new Button{Text="Hide to tray",Dock=DockStyle.Right,Width=122,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(55,79,201),Cursor=Cursors.Hand,Enabled=true};
         park.FlatAppearance.BorderSize=0;
         park.Click+=(_,_)=>Park();
         help.BackColor=bar.BackColor;
@@ -279,6 +279,11 @@ sealed partial class Viewer:Form {
             "3. Click Start in Revolution after Bee Swarm loads.\n\n"+
             "Mini view stays on top. Hide to tray keeps the session connected.",
             "Bee Swarm + Revolution",MessageBoxButtons.OK,MessageBoxIcon.Information);
+        park.AccessibleDescription="Hide the window and keep this desktop connected.";
+        close.AccessibleDescription="Disconnect the session. This can interrupt apps.";
+        miniButton.AccessibleDescription="Toggle the always-on-top viewer.";
+        close.ForeColor=Color.FromArgb(255,203,200);
+        close.FlatAppearance.MouseOverBackColor=Color.FromArgb(89,45,52);
         bar.Controls.Add(help);
         bar.Controls.Add(miniButton);
         bar.Controls.Add(park);

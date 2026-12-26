@@ -59,7 +59,7 @@ public partial class Shell {
     }
     Button? hideBoth;
     void Switcher(){
-        Actions.Children.Clear();Avatar.Content=Badge(Current,36);updateLink=null;
+        Actions.Children.Clear();updateLink=null;
         if(Menu.SelectedIndex==0&&!remote){
             updateLink=Secondary("Update available",ShowUpdates);
             updateLink.Margin=new Thickness(0,0,9,0);Actions.Children.Add(updateLink);UpdateControls();
@@ -86,11 +86,11 @@ public partial class Shell {
         var line=new DockPanel();
         var label=Text(Current.Name,13,"212328",true);label.MaxWidth=wide?290:143;label.FontSize=wide?15:13;label.Margin=new Thickness(9,0,11,0);
         line.Children.Add(Badge(Current,wide?32:25));
-        var arrow=Symbol("\uE70D");arrow.FontSize=11;arrow.Margin=new Thickness(0,2,0,0);DockPanel.SetDock(arrow,Dock.Right);line.Children.Add(arrow);line.Children.Add(label);
+        var arrow=new Glyph("chevron-down",14);arrow.Margin=new Thickness(0,2,0,0);DockPanel.SetDock(arrow,Dock.Right);line.Children.Add(arrow);line.Children.Add(label);
         picker.Content=line;
         picker.ToolTip="Switch profile · "+Current.Name;
         if(wide){
-            picker.MinHeight=52;picker.HorizontalAlignment=HorizontalAlignment.Stretch;
+            picker.MinHeight=44;picker.HorizontalAlignment=HorizontalAlignment.Stretch;
             picker.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             picker.Background=Graphic.Ink("F5F7FB");picker.BorderBrush=Graphic.Ink("Border");
         }

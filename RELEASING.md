@@ -11,11 +11,11 @@ Use PowerShell 7 on Windows. The official feed is the latest published GitHub re
 
 Keep a secure, encrypted backup of the signing key outside Git. Changing the public key prevents older clients from accepting new manifests unless a transition build was distributed first. Forks must replace both the repository address and the verification key, and use their own installer identity.
 
-## Release checks for 1.11.2
+## Release checks for 1.11.3
 
 - Clean preview build, zero compiler warnings or errors, 32 UI renders and selected light and dark visual checks.
-- Tested keyboard-focusable controls, CPU range selection, settings categories, profile filtering, setup changes, app discovery and path disclosure in the offline harness.
+- Tested keyboard-focusable controls, compact and full sidebar states, CPU sample selection after resizing, CPU range selection, settings categories, profile filtering, setup changes, app discovery and path disclosure in the offline harness.
 - Verified signed test data and rejected an unrelated signing key, altered metadata, malformed versions, untrusted destinations, truncated files and hash mismatches.
-- Seven MSI payload files matched the release build. Verified the Start and desktop launch shortcuts.
+- Eight MSI payload files matched the release build. Verified the Start and desktop launch shortcuts.
 - Portable preflight passed. Two runs each of --check and --stress on the extracted MSI executable returned zero.
 - Clean installation, upgrade from an earlier installed version, Windows sign-in and live game operation have not been tested for this beta.

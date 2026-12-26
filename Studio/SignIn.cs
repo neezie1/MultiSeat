@@ -163,7 +163,7 @@ public partial class Shell {
         if(authenticating||!production||!Program.Remote||!remote||Program.Admin||field!=entry)return;
         if(!SameLaunchProfile(model)){field?.Clear();Alert("Profile changed. Reopen Launch apps.");return;}
         if(LocalAccount.Check(user.Name,out var issue)!=user){Alert(issue==""?"Account changed. Reopen Launch apps.":issue);return;}
-        authenticating=true;Root.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=Avatar.IsEnabled=false;
+        authenticating=true;Root.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=false;
         try{
             using var pass=field==null?signIns.Open(user.Sid):field.SecurePassword;
             field?.Clear();
@@ -183,6 +183,6 @@ public partial class Shell {
                 1058=>"Windows Secondary Logon is disabled. Ask the PC administrator for help.",
                 _=>$"Windows could not start the launcher (error {e.NativeErrorCode}). Check the local account."});
         }catch{Alert("Could not open the launcher. Forget the saved password or try Windows RunAs.");}
-        finally{authenticating=false;Root.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=Avatar.IsEnabled=true;}
+        finally{authenticating=false;Root.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=true;}
     }
 }

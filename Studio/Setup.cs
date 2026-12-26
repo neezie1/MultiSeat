@@ -66,7 +66,7 @@ public partial class Shell {
     }
     Button Secondary(string text,Action task){
         var button=ActionButton(text,task);
-        button.Foreground=Graphic.Ink("1D4BBC");button.Background=Graphic.Ink("EAF1FF");
+        button.Foreground=Graphic.Ink("SelectedText");button.Background=Graphic.Ink("Surface");button.BorderBrush=Graphic.Ink("Border");
         return button;
     }
     void Heading(string title,string detail){

@@ -110,7 +110,7 @@ public partial class Shell {
             path.Text=filename;
             var show=new Button{Content="Show path",ToolTip="Show the full install location",
                 Padding=new Thickness(7,2,7,2),Margin=new Thickness(0,4,0,0),MinHeight=30,
-                FontSize=13,Background=Brushes.Transparent,Foreground=Graphic.Ink("1D4BBC")};
+                FontSize=13,Background=Brushes.Transparent,BorderBrush=Brushes.Transparent,Foreground=Graphic.Ink("1D4BBC")};
             AutomationProperties.SetName(show,"Show path for "+appNames[i]);
             AutomationProperties.SetLiveSetting(path,AutomationLiveSetting.Polite);
             bool expanded=false;
@@ -135,7 +135,7 @@ public partial class Shell {
             AutomationProperties.SetName(browse,"Browse for "+appNames[i]);
             controls.Children.Add(browse);
         }
-        var glyph=Symbol(i==0?"\uE7FC":"\uE90F");glyph.Margin=new Thickness(0);
+        var glyph=new Glyph(i==0?"gamepad-2":"wrench",20);
         glyph.Foreground=Graphic.Ink(i==0?"214DC5":"993F08");glyph.HorizontalAlignment=HorizontalAlignment.Center;
         var icon=new Border{Child=glyph,CornerRadius=new CornerRadius(11),Width=40,Height=40,VerticalAlignment=VerticalAlignment.Center,
             Background=Graphic.Ink(i==0?"E5EEFF":"FFEAD8"),Margin=new Thickness(0,0,14,0)};
@@ -181,7 +181,7 @@ public partial class Shell {
         if(MessageBox.Show(this,"Open "+AppLabel(mask)+" as "+Environment.UserName+" in this session?\n\n"+string.Join("\n\n",indices.Select(i=>selected[i])),"Confirm app launch",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
         launching=true;
-        Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=Avatar.IsEnabled=false;
+        Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=false;
         try{
             Alert("Checking running apps…");
             int started=0,skipped=0;
@@ -211,7 +211,7 @@ public partial class Shell {
             if(CurrentReview())Go(2);
             Alert(feedback.Trim());
         }catch{Alert("Launch interrupted. Check file locations and permissions.");}
-        finally{launching=false;Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=Avatar.IsEnabled=true;}
+        finally{launching=false;Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=true;}
     }
     internal enum AppState { Missing, Background, Visible, OtherUser, Unverified }
     internal static AppState AddWindow(AppState previous,bool visible)=>

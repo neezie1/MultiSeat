@@ -1,7 +1,7 @@
 <Window x:Class="Studio.Shell" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:Studio"
- Title="MultiSeat" Icon="Mark.ico" Width="1110" Height="774" MinWidth="815" MinHeight="540" MaxWidth="1450" WindowStartupLocation="CenterScreen"
- Background="{DynamicResource UiCanvas}" Foreground="{DynamicResource UiText}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ Title="MultiSeat" Icon="Mark.ico" Width="1160" Height="768" MinWidth="815" MinHeight="540" MaxWidth="1450" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource UiCanvas}" Foreground="{DynamicResource UiText}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
  <Window.Resources>
   <Style TargetType="TextBlock">
    <Setter Property="TextWrapping" Value="Wrap"/>
@@ -13,13 +13,42 @@
   <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
    <Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
+  <Style x:Key="FocusRing" TargetType="Control">
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Control">
+    <Border BorderThickness="2" CornerRadius="9" Margin="-3" BorderBrush="{DynamicResource UiFocus}"/>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="{DynamicResource UiText}"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="MinHeight" Value="24"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+    <Grid Background="Transparent">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Border x:Name="Box" CornerRadius="4" Background="{DynamicResource UiField}" BorderBrush="{DynamicResource UiBody}" BorderThickness="1" Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+      <Path x:Name="Tick" Visibility="Collapsed" Data="M3,8 L7,12 L13,4" Stroke="White" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     </Border>
+     <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True">
+      <Setter TargetName="Box" Property="Background" Value="{DynamicResource UiAccent}"/>
+      <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource UiAccent}"/>
+      <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+     </Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource UiFocus}"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".62"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="Button">
-   <Setter Property="Padding" Value="14,7"/><Setter Property="MinHeight" Value="40"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+   <Setter Property="Padding" Value="14,6"/><Setter Property="MinHeight" Value="36"/>
    <Setter Property="Foreground" Value="{DynamicResource UiText}"/><Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Background" Value="{DynamicResource UiButton}"/><Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="Background" Value="{DynamicResource UiButton}"/><Setter Property="BorderBrush" Value="{DynamicResource UiBorder}"/>
    <Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalAlignment" Value="Left"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="9" Padding="{TemplateBinding Padding}">
+    <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
     </Border>
     <ControlTemplate.Triggers>
@@ -31,14 +60,14 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="Main" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="Background" Value="{DynamicResource UiAccent}"/><Setter Property="Foreground" Value="White"/>
+    <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Background" Value="{DynamicResource UiAccent}"/><Setter Property="Foreground" Value="White"/>
   </Style>
   <Style x:Key="WindowOption" TargetType="RadioButton">
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Foreground" Value="{DynamicResource UiBody}"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-    <Border x:Name="Choice" CornerRadius="8" Padding="14,7" BorderThickness="2" BorderBrush="Transparent" Background="Transparent" MinHeight="37">
+    <Border x:Name="Choice" CornerRadius="8" Padding="12,5" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" MinHeight="33">
      <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
     </Border>
     <ControlTemplate.Triggers>
@@ -64,22 +93,41 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="ListBoxItem">
-    <Setter Property="Margin" Value="2,0"/><Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Foreground" Value="{DynamicResource UiNav}"/><Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Margin" Value="0,2"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Foreground" Value="{DynamicResource UiNav}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-     <Border x:Name="Item" CornerRadius="9" Padding="14,8" Background="Transparent" BorderBrush="Transparent" BorderThickness="2">
-       <ContentPresenter/>
-     </Border>
-     <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource UiNavHover}"/></Trigger>
-      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource UiSelection}"/><Setter Property="Foreground" Value="#FFFFFF"/></Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource UiFocus}"/></Trigger>
-     </ControlTemplate.Triggers>
+      <Border x:Name="Item" CornerRadius="7" Padding="0" Height="41" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+       <Grid>
+        <Border x:Name="Mark" Visibility="Collapsed" Background="{DynamicResource UiAccent}" CornerRadius="2" Width="3" Height="18" HorizontalAlignment="Left"/>
+        <DockPanel VerticalAlignment="Center">
+         <ContentPresenter Content="{TemplateBinding Tag}" Width="44"/>
+         <ContentPresenter x:Name="Caption" VerticalAlignment="Center"/>
+        </DockPanel>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource UiNavHover}"/></Trigger>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter TargetName="Item" Property="Background" Value="{DynamicResource UiSelectedRow}"/>
+        <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiSelectedText}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+       </Trigger>
+       <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBox},Path=Tag}" Value="Compact"><Setter TargetName="Caption" Property="Visibility" Value="Collapsed"/></DataTrigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource UiFocus}"/></Trigger>
+      </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style TargetType="CheckBox">
-   <Setter Property="Foreground" Value="{DynamicResource UiText}"/>
-   <Setter Property="Cursor" Value="Hand"/>
+  <Style x:Key="SideButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Foreground" Value="{DynamicResource UiNav}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="MinHeight" Value="40"/>
+    <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource UiNavHover}"/></Trigger></Style.Triggers>
   </Style>
   <Style TargetType="Expander">
    <Setter Property="Foreground" Value="{DynamicResource UiText}"/>
@@ -181,30 +229,32 @@
   </Style>
  </Window.Resources>
  <Grid Background="{DynamicResource UiCanvas}">
-  <DockPanel Margin="22,14,22,18">
-   <Grid DockPanel.Dock="Top" Margin="1,0,1,16" Height="48">
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-     <Grid Width="29" Height="29" Margin="0,1,9,0">
-      <Border Background="#FFB326" CornerRadius="7" Margin="0,0,6,6"/>
-      <Border Background="#F4751D" BorderThickness="2" BorderBrush="White" CornerRadius="6" Margin="5,5,0,0">
-       <Rectangle Width="11" Height="2" Fill="White" Margin="0,7,0,0"/>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Border Name="Sidebar" Width="192" Background="{DynamicResource UiSidebar}" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource UiBorder}" Padding="12,18,12,14">
+   <DockPanel LastChildFill="False">
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Height="42" Margin="0,0,0,24">
+     <Grid Width="28" Height="28" Margin="9,0,8,0">
+      <Border Background="#FFAF1E" CornerRadius="7" Margin="0,0,6,6"/>
+      <Border Background="#EF6918" BorderThickness="2" BorderBrush="{DynamicResource UiSidebar}" CornerRadius="7" Margin="5,5,0,0">
+       <Rectangle Width="10" Height="2" Fill="White" Margin="0,7,0,0"/>
       </Border>
      </Grid>
-     <TextBlock Text="MultiSeat" FontSize="21" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+     <TextBlock Name="Wordmark" Text="MultiSeat" FontSize="20" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI" Foreground="{DynamicResource UiHeading}"/>
     </StackPanel>
-    <ListBox x:Name="Menu" BorderThickness="0" VerticalAlignment="Center" Background="Transparent" HorizontalAlignment="Center" FontSize="13" SelectionChanged="Navigate" AutomationProperties.Name="Pages" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
-      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-    </ListBox>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-     <Button x:Name="ThemeButton" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" MinHeight="40" Width="40" FontSize="16" Background="{DynamicResource UiSurface}" Padding="0" Margin="0,0,7,0" Click="ChangeTheme"/>
-     <Button Content="&#xE7E8;" FontFamily="Segoe Fluent Icons" MinHeight="40" Width="40" FontSize="16" Background="{DynamicResource UiSurface}" Padding="0" Margin="0,0,7,0" AutomationProperties.Name="Session controls" ToolTip="Show, hide or disconnect Desktop 2" Click="OpenControls"/>
-     <Button Content="&#xE897;" FontFamily="Segoe Fluent Icons" MinHeight="40" Width="40" FontSize="17" Background="{DynamicResource UiSurface}" Padding="0" AutomationProperties.Name="Help" ToolTip="Session check and help  ·  F1" AutomationProperties.AcceleratorKey="F1" Click="ShowHelp"/>
-     <Button x:Name="Avatar" AutomationProperties.Name="Manage profiles" ToolTip="Manage profiles" Background="Transparent" MinHeight="38" Padding="0" Margin="9,0,0,0" Click="ShowProfiles"/>
+    <ListBox DockPanel.Dock="Top" x:Name="Menu" BorderThickness="0" Background="Transparent" Padding="0" FontSize="14" SelectionChanged="Navigate" AutomationProperties.Name="Pages" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"/>
+    <StackPanel DockPanel.Dock="Bottom">
+     <Button x:Name="HelpButton" Style="{StaticResource SideButton}" AutomationProperties.Name="Help" ToolTip="Help  ·  F1" AutomationProperties.AcceleratorKey="F1" Click="ShowHelp"/>
+     <Button x:Name="ThemeButton" Style="{StaticResource SideButton}" Click="ChangeTheme"/>
+     <Border Height="1" Margin="6,12" Background="{DynamicResource UiBorder}"/>
+     <Button x:Name="PowerButton" Style="{StaticResource SideButton}" AutomationProperties.Name="Session controls" ToolTip="Session controls" Click="OpenControls"/>
+     <TextBlock Name="BuildLabel" Foreground="{DynamicResource UiBody}" FontSize="12" Margin="12,10,0,2"/>
     </StackPanel>
-   </Grid>
-   <DockPanel DockPanel.Dock="Top" Margin="1,0,1,15">
+   </DockPanel>
+  </Border>
+  <DockPanel x:Name="WorkArea" Grid.Column="1" Margin="30,22,30,22">
+   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20" Height="44">
     <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
-    <TextBlock x:Name="TitleBlock" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="32" FontWeight="SemiBold" Foreground="{DynamicResource UiHeading}"/>
+    <TextBlock x:Name="TitleBlock" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource UiHeading}"/>
    </DockPanel>
    <Border x:Name="Notice" DockPanel.Dock="Bottom" Background="{DynamicResource UiNote}" Visibility="Collapsed" CornerRadius="10" Padding="12,8" Margin="0,8,0,0">
     <DockPanel>
@@ -216,16 +266,16 @@
     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel x:Name="Root">
-     <Grid Name="Overview" Height="555" Margin="0,0,2,0">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="1.7*"/><ColumnDefinition Width="1*" MinWidth="306"/></Grid.ColumnDefinitions>
-      <Grid.RowDefinitions><RowDefinition Height="147"/><RowDefinition Height="293"/><RowDefinition Height="115"/></Grid.RowDefinitions>
+     <Grid Name="Overview" MinHeight="572" MaxHeight="700" Height="{Binding ViewportHeight,ElementName=Scroll}" Margin="0,0,2,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.62*"/><ColumnDefinition Width="1*" MinWidth="282"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="218"/><RowDefinition Height="126"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      </Grid>
-     <Border x:Name="Sheet" CornerRadius="14" BorderThickness="1" BorderBrush="{DynamicResource UiBorder}" Background="{DynamicResource UiSurface}" Padding="25,21,25,25">
+     <Border x:Name="Sheet" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource UiBorder}" Background="{DynamicResource UiSurface}" Padding="22,22,22,22">
       <StackPanel x:Name="Panel"/>
      </Border>
     </StackPanel>
    </ScrollViewer>
-   <Border x:Name="CommandBar" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource UiSurface}" Margin="0,10,0,0" Padding="14,10" CornerRadius="14" BorderBrush="{DynamicResource UiBorder}" BorderThickness="1">
+   <Border x:Name="CommandBar" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource UiSurface}" Margin="0,10,0,0" Padding="12,10" CornerRadius="10" BorderBrush="{DynamicResource UiBorder}" BorderThickness="1">
     <StackPanel x:Name="PageActions"/>
    </Border>
    </Grid>

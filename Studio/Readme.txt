@@ -1,4 +1,4 @@
-MultiSeat 1.11.2 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.3 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -82,3 +82,9 @@ child sessions is optional and affects other programs on this PC.
 https://learn.microsoft.com/windows/win32/termserv/child-sessions
 https://www.roblox.com/download
 https://revolutionmacro.com/download
+
+Navigation
+
+The sidebar switches to icons in smaller windows. Hover for labels and
+shortcuts. Use Tab to focus the CPU chart and the arrow keys to inspect
+samples. The theme switch is near the bottom of the sidebar.

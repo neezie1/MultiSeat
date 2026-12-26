@@ -33,6 +33,9 @@ public partial class Shell:Window {
         this.production=production;
         InitializeComponent();
         InitTheme();
+        BuildLabel.Text="v"+Release.Current+"   ·   Beta";
+        SizeChanged+=(_,_)=>AdaptShell();
+        AdaptShell();
         // A 720p session can have less usable height than the default window.
         if(production){
             var work=SystemParameters.WorkArea;
@@ -46,7 +49,9 @@ public partial class Shell:Window {
         if(!remote)names[2]="Set up";
         foreach(var title in names.Take(4)){
             var key="Ctrl+"+(Menu.Items.Count+1);
-            var item=new ListBoxItem{Content=title,ToolTip=title+"  ·  "+key};
+            string glyph=Menu.Items.Count switch{0=>"layout-dashboard",1=>"users-round",2=>remote?"app-window":"sliders-horizontal",_=>"settings"};
+            var item=new ListBoxItem{Content=title,Tag=new Glyph(glyph),ToolTip=title+"  ·  "+key};
+            AutomationProperties.SetName(item,title);
             AutomationProperties.SetAcceleratorKey(item,key);Menu.Items.Add(item);
         }
         Reload(initial:true);
@@ -64,7 +69,7 @@ public partial class Shell:Window {
                 Refresh();nextStatus=now+2500;
             }else{
                 RefreshCharts();
-                if(viewer is {Online:true} v)sessionInfo.Text=$"{v.Resolution}   ·   {Elapsed(v.ConnectedSeconds)} connected";
+                if(viewer is {Online:true} v)sessionDetail.Text=Elapsed(v.ConnectedSeconds);
             }
         };
         Loaded+=(_,_)=>{
@@ -104,7 +109,27 @@ public partial class Shell:Window {
     }
     void Dismiss(object sender,RoutedEventArgs e)=>Notice.Visibility=Visibility.Collapsed;
     void ShowHelp(object sender,RoutedEventArgs e)=>Go(4);
-    void ShowProfiles(object sender,RoutedEventArgs e)=>Go(1);
+    bool? compactShell;
+    void SideAction(Button button,string glyph,string label){
+        var contents=new StackPanel{Orientation=Orientation.Horizontal};
+        contents.Children.Add(new Grid{Width=44,Children={new Glyph(glyph)}});
+        if(compactShell!=true)contents.Children.Add(new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center});
+        button.Content=contents;
+    }
+    void SideActions(){
+        SideAction(HelpButton,"circle-help","Help");
+        SideAction(PowerButton,"power","Session controls");
+        SideAction(ThemeButton,AppPalette.IsDark?"sun":"moon",AppPalette.IsDark?"Light mode":"Dark mode");
+    }
+    void AdaptShell()=>SetCompact((ActualWidth>0?ActualWidth:Width)<1030);
+    void SetCompact(bool compact){
+        if(compactShell==compact)return;
+        compactShell=compact;Sidebar.Width=compact?71:192;Menu.Tag=compact?"Compact":"Full";
+        WorkArea.Margin=compact?new Thickness(17,15,17,15):new Thickness(28,21,28,21);
+        Sheet.Padding=compact?new Thickness(16):new Thickness(24);
+        Wordmark.Visibility=BuildLabel.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        SideActions();
+    }
     void Go(int page){
         if(page<0||page>=names.Length)return;
         int nav=page==4?-1:page;
@@ -115,6 +140,7 @@ public partial class Shell:Window {
         if(page!=2)launchMask=0;
         ResetActions();
         updateDisplay=null;ClearEntry();showStep=null;afterFeature=null;editing=false;clipboardStatus=null;Panel.Children.Clear();Notice.Visibility=Visibility.Collapsed;
+        HelpButton.Background=page==4?Graphic.Ink("SelectedRow"):Brushes.Transparent;
         TitleBlock.Text=names[page];Scroll.ScrollToTop();
         Overview.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;
         Sheet.Visibility=page==0?Visibility.Collapsed:Visibility.Visible;

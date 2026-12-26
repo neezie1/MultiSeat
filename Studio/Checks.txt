@@ -1,4 +1,4 @@
-MultiSeat 1.11.2 beta | Desktop and account checks
+MultiSeat 1.11.3 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -209,3 +209,6 @@ Limitations
   after disconnect, minimise, display power-off or extended idle time.
 - Unsigned binary. No third-party security audit.
 
+
+Navigation checks cover the full and compact layouts. Exit 153 covers
+CPU chart hit testing before sampling and after range and width changes.

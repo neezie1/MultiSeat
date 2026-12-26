@@ -40,9 +40,11 @@ internal static class PerformanceChecks {
             plot.Measure(new Size(width,165));plot.Arrange(new Rect(0,0,width,165));
         }
         Layout(570);
+        if(plot.IndexAt(40)!=-1)return 153;
         Draw(-1);
         for(int i=0;i<60;i++)samples.Samples.Add(i);
         Draw(-1);
+        if(plot.IndexAt(40)!=0||plot.IndexAt(570)!=59)return 153;
         int bars=plot.BarsBuilt,axes=plot.AxesBuilt;
         if(bars<1||axes<1)return 108;
         for(int i=0;i<400;i++)Draw(i%20);
@@ -54,6 +56,7 @@ internal static class PerformanceChecks {
         Draw(5);
         if(plot.BarsBuilt!=bars+2||plot.AxesBuilt!=axes+1)return 111;
         Layout(350);
+        if(plot.IndexAt(0)!=0||plot.IndexAt(350)!=19)return 153;
         Draw(100);
         if(plot.BarsBuilt!=bars+3||plot.AxesBuilt!=axes+2)return 112;
         samples.Reset();

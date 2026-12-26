@@ -44,116 +44,102 @@ abstract class Graphic:FrameworkElement {
     }
 }
 sealed class Plot(Readings data):Graphic{
-    Pen gridPen=new(Chart("ECEDEF"),1);
-    LinearGradientBrush fill=new(ColorOf("498AFE"),ColorOf("E5F2FF"),90);
-    LinearGradientBrush highlight=new(ColorOf("1746F6"),ColorOf("91CFFF"),90);
-    Brush stripes=MakeStripes();
-    internal void Recolor(){
-        gridPen=new(Chart("ECEDEF"),1);
-        fill=new(ColorOf(AppPalette.Hex("498AFE")),ColorOf(AppPalette.Hex("E5F2FF")),90);
-        highlight=new(ColorOf(AppPalette.Hex("1746F6")),ColorOf(AppPalette.Hex("91CFFF")),90);
-        stripes=MakeStripes();
-        axes=null;bars=null;Array.Clear(captions);InvalidateVisual();
-    }
-    static Brush MakeStripes(){
-        var path=new StreamGeometry();
-        using(var c=path.Open()){
-            for(int n=0;n<=12;n+=6){
-                c.BeginFigure(new Point(-1,n+1),false,false);
-                c.LineTo(new Point(7,n-7),true,false);
-            }
-        }
-        var tile=new Rect(0,0,6,6);
-        var brush=new DrawingBrush(new GeometryDrawing(null,new Pen(Chart("ADFFFFFF"),1.4),path)){
-            ViewportUnits=BrushMappingMode.Absolute,ViewboxUnits=BrushMappingMode.Absolute,
-            Viewport=tile,Viewbox=tile,TileMode=TileMode.Tile
-        };
-        brush.Freeze();return brush;
-    }
     internal int Span=60;
     internal bool Paused;
     internal int Selected=-1;
-    readonly Rect[] bounds=new Rect[20];
-    readonly double[] values=new double[20];
-    readonly DrawingGroup?[] captions=new DrawingGroup?[20];
-    DrawingGroup? bars,axes;
+    DrawingGroup? line,axes;
+    readonly Point[] points=new Point[60];
+    readonly double[] values=new double[60];
+    readonly DrawingGroup?[] labels=new DrawingGroup?[60];
     (double Width,double Height,double Dpi,int Count) layout;
     internal int BarsBuilt {get;private set;}
     internal int AxesBuilt {get;private set;}
+    internal void Recolor(){
+        axes=null;line=null;Array.Clear(labels);InvalidateVisual();
+    }
+    internal int IndexAt(double x){
+        int n=Math.Min(Span,data.Samples.Count);
+        if(n<1||ActualWidth<100)return -1;
+        return Math.Clamp((int)Math.Round((x-40)*(n-1)/(ActualWidth-49)),0,n-1);
+    }
     protected override void OnRender(DrawingContext d)=>DrawPlot(d);
     internal void DrawPlot(DrawingContext d){
-        double w=ActualWidth,h=ActualHeight-26;
-        if(w<96||h<42)return;
-        int n=Math.Min(Span,data.Samples.Count);
+        double w=ActualWidth,h=ActualHeight-25;
+        if(w<110||h<45)return;
+        int n=Math.Min(Span,data.Samples.Count),offset=data.Samples.Count-n;
         var key=(w,h,VisualTreeHelper.GetDpi(this).PixelsPerDip,n);
         if(axes==null||layout!=key){
-            layout=key;bars=null;axes=new DrawingGroup();AxesBuilt++;
-            Array.Clear(captions);
+            layout=key;line=null;axes=new DrawingGroup();AxesBuilt++;
             using(var axis=axes.Open()){
-                for(int j=0;j<5;j++){
-                    double y=8+(h-8)*j/4;
-                    axis.DrawLine(gridPen,new Point(39,y),new Point(w,y));
-                    Text(axis,(100-j*25).ToString()+"%",0,y-8,"646A76");
+                var grid=new Pen(Chart("Border"),1){DashStyle=new DashStyle(new double[]{3,4},0)};
+                for(int i=0;i<5;i++){
+                    double y=10+(h-10)*i/4;
+                    axis.DrawLine(grid,new Point(40,y),new Point(w-9,y));
+                    Text(axis,(100-i*25)+"%",0,y-8,"Body",11);
                 }
                 if(n>0){
-                    Text(axis,$"{n} s ago",39,h+7,"696E77");
-                    Text(axis,"Now",w-26,h+7,"696E77");
+                    if(n>1)Text(axis,$"{n-1}s ago",40,h+7,"Body",11);
+                    Text(axis,"Now",w-30,h+7,"Body",11);
                 }
             }
             axes.Freeze();
         }
         d.DrawDrawing(axes);
-        if(n==0){Text(d,Paused?"Sampling paused":"Reading CPU…",50,h/2,"646A76",13);return;}
-        int buckets=Math.Min(n,20);
-        double step=(w-39)/buckets;
-        bool changed=bars==null;
-        for(int j=0;j<buckets;j++){
-            int from=n*j/buckets,to=n*(j+1)/buckets;
-            double v=0;
-            for(int k=from;k<to;k++)v+=data.Samples[data.Samples.Count-n+k];
-            v/=to-from;
-            if(bars!=null&&v==values[j])continue;
-            values[j]=v;captions[j]=null;changed=true;
-            double y=h-Math.Max(2,(h-8)*v/100);
-            bounds[j]=new Rect(39+j*step,y,step-2,h-y);
+        if(n==0){Text(d,Paused?"Sampling paused":"Measuring CPU…",52,h/2,"Body",13);return;}
+        bool changed=line==null;
+        for(int i=0;i<n;i++){
+            double v=data.Samples[offset+i];
+            if(!changed&&values[i]==v)continue;
+            changed=true;values[i]=v;
+            points[i]=new Point(n==1?w-9:40+i*(w-49)/(n-1),h-(h-10)*v/100);
         }
         if(changed){
-            bars=new DrawingGroup();BarsBuilt++;
-            using(var series=bars.Open()){
-                for(int j=0;j<buckets;j++){
-                    series.DrawRoundedRectangle(fill,null,bounds[j],3,3);
-                    series.DrawRoundedRectangle(stripes,null,bounds[j],3,3);
+            line=new DrawingGroup();BarsBuilt++;Array.Clear(labels);
+            using(var draw=line.Open()){
+                var trace=new StreamGeometry();
+                var area=new StreamGeometry();
+                using(var path=trace.Open())
+                using(var shade=area.Open()){
+                    path.BeginFigure(points[0],false,false);
+                    shade.BeginFigure(new Point(points[0].X,h),true,true);
+                    shade.LineTo(points[0],true,false);
+                    for(int i=1;i<n;i++){
+                        path.LineTo(points[i],true,false);shade.LineTo(points[i],true,false);
+                    }
+                    shade.LineTo(new Point(w-9,h),true,false);
                 }
+                var color=ColorOf(AppPalette.Hex("Chart"));
+                var wash=color;wash.A=49;color.A=2;
+                draw.DrawGeometry(new LinearGradientBrush(wash,color,90),null,area);
+                draw.DrawGeometry(null,new Pen(Chart("Chart"),2.1){LineJoin=PenLineJoin.Round},trace);
+                draw.DrawEllipse(Chart("Chart"),new Pen(Chart("Surface"),2),points[n-1],4.5,4.5);
             }
-            bars.Freeze();
+            line.Freeze();
         }
-        d.DrawDrawing(bars!);
-        int active=Selected<0?buckets-1:Math.Clamp(Selected,0,buckets-1);
-        var r=bounds[active];
-        d.DrawRoundedRectangle(highlight,null,r,3,3);
+        d.DrawDrawing(line!);
         if(Selected<0)return;
-        if(captions[active]==null){
-            var bubble=new DrawingGroup();
-            using(var layer=bubble.Open()){
-                double tx=Math.Clamp(r.Left+step/2-26,39,w-55),ty=Math.Max(0,r.Top-33);
-                layer.DrawRoundedRectangle(Chart("203151"),null,new Rect(tx,ty,54,23),7,7);
-                Text(layer,$"{values[active]:0.0}%",tx+7,ty+3,"FFFFFF",12);
+        int active=Math.Clamp(Selected,0,n-1);
+        if(labels[active]==null){
+            var marker=new DrawingGroup();
+            using(var layer=marker.Open()){
+                var point=points[active];
+                layer.DrawLine(new Pen(Chart("FieldLine"),1),new Point(point.X,8),new Point(point.X,h));
+                layer.DrawEllipse(Chart("Chart"),new Pen(Chart("Surface"),2),point,5,5);
+                double x=Math.Clamp(point.X-55,36,w-106),y=point.Y<40?point.Y+10:point.Y-35;
+                layer.DrawRoundedRectangle(Chart("203151"),null,new Rect(x,y,105,25),6,6);
+                string age=active==n-1?"Now":$"-{n-1-active}s";
+                Text(layer,$"{age}   {values[active]:0.0}%",x+9,y+4,"FFFFFF",12);
             }
-            bubble.Freeze();captions[active]=bubble;
+            marker.Freeze();labels[active]=marker;
         }
-        d.DrawDrawing(captions[active]!);
+        d.DrawDrawing(labels[active]!);
     }
 }
 sealed class MemoryMeter:Graphic {
     internal double Fraction;
     protected override void OnRender(DrawingContext d){
-        double step=ActualWidth/100;
-        if(step<1)return;
-        var filled=Chart(Fraction>=.9?"B05416":"11805A");
-        var empty=Chart("E7EBEC");
-        for(int i=0;i<100;i++){
-            var bounds=new Rect(step*i,0,step*.67,ActualHeight);
-            d.DrawRoundedRectangle(i<Math.Round(100*Fraction)?filled:empty,null,bounds,1,1);
-        }
+        if(ActualWidth<1)return;
+        d.DrawRoundedRectangle(Chart("E7EBEC"),null,new Rect(RenderSize),4,4);
+        if(Fraction>0)d.DrawRoundedRectangle(Chart(Fraction>=.9?"B05416":"11805A"),null,new Rect(0,0,ActualWidth*Fraction,ActualHeight),4,4);
     }
 }

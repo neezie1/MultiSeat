@@ -8,7 +8,7 @@ try {
     $stress=Start-Process -FilePath (Resolve-Path output\MultiSeat.exe).Path -WindowStyle Hidden -ArgumentList --stress -PassThru -Wait
     if($stress.ExitCode -ne 0){throw "MultiSeat stress checks failed ($($stress.ExitCode))."}
     Write-Output "MultiSeat standard and stress checks passed."
-    foreach($name in @("Readme.txt","Checks.txt","LICENSE","Runtime-LICENSE.txt","WindowsDesktop-LICENSE.txt","THIRD-PARTY-NOTICES.txt")){
+    foreach($name in @("Readme.txt","Checks.txt","Lucide-LICENSE.txt","LICENSE","Runtime-LICENSE.txt","WindowsDesktop-LICENSE.txt","THIRD-PARTY-NOTICES.txt")){
         if(Test-Path -LiteralPath $name){Copy-Item -LiteralPath $name -Destination output -Force}
     }
     if(Get-Command wix -ErrorAction SilentlyContinue){

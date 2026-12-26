@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="MultiSeat" Manufacturer="MultiSeat contributors" Version="1.11.2" Language="1033"
+  <Package Name="MultiSeat" Manufacturer="MultiSeat contributors" Version="1.11.3" Language="1033"
            UpgradeCode="{C0C772EF-74A0-49C6-BD07-12A5438F25AF}" Scope="perMachine"
            InstallerVersion="500" Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer version of MultiSeat is already installed." />
@@ -31,6 +31,7 @@
         </Component>
         <Component Id="Readme" Guid="*"><File Source="$(var.Files)\Readme.txt" /></Component>
         <Component Id="Checks" Guid="*"><File Source="$(var.Files)\Checks.txt" /></Component>
+        <Component Id="Icons" Guid="*"><File Source="$(var.Files)\Lucide-LICENSE.txt" /></Component>
         <Component Id="License" Guid="*"><File Source="$(var.Files)\LICENSE" /></Component>
         <Component Id="Runtime" Guid="*"><File Source="$(var.Files)\Runtime-LICENSE.txt" /></Component>
         <Component Id="Desktop" Guid="*"><File Source="$(var.Files)\WindowsDesktop-LICENSE.txt" /></Component>
@@ -42,7 +43,7 @@
     <StandardDirectory Id="ProgramMenuFolder" />
     <Feature Id="MultiSeat" Title="MultiSeat" Level="1">
       <ComponentRef Id="Launcher" /><ComponentRef Id="Readme" /><ComponentRef Id="Checks" />
-      <ComponentRef Id="License" /><ComponentRef Id="Runtime" /><ComponentRef Id="Desktop" /><ComponentRef Id="Notices" />
+      <ComponentRef Id="Icons" /><ComponentRef Id="License" /><ComponentRef Id="Runtime" /><ComponentRef Id="Desktop" /><ComponentRef Id="Notices" />
     </Feature>
   </Package>
 </Wix>

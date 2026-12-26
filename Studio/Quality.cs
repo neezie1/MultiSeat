@@ -134,6 +134,11 @@ public partial class Shell{
         try{
             testApps=dir;model=Profiles.Default(new());Go(1);
             if(!CheckTheme())return false;
+            SetCompact(true);
+            if(Menu.Tag as string!="Compact"||Sidebar.Width!=71||Wordmark.Visibility!=Visibility.Collapsed)return false;
+            SetCompact(false);
+            if(Menu.Tag as string!="Full"||Sidebar.Width!=192||Wordmark.Visibility!=Visibility.Visible)return false;
+            AdaptShell();
             Go(0);
             var ranges=Children(Overview).OfType<RadioButton>().Where(r=>r.GroupName=="CpuRange").ToArray();
             if(ranges.Length!=2||!ranges.All(b=>b.Focusable&&b.IsTabStop)||launchPicker.Child is not Button {IsTabStop:true})return false;

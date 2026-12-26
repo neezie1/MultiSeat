@@ -18,6 +18,14 @@ Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Win
 
 **Going AFK?** Use **Hide to tray**. Click the tray icon to return. Disconnecting, quitting or signing out can interrupt your game. Signing out of the parent Windows session ends Desktop 2.
 
+## Find your way around
+
+- **Desktop 2** shows the connection state. Once connected, you can see the viewer resolution and elapsed time. Use **Show Desktop 2** to return to the viewer.
+- **Desktop apps** shows whether Roblox and Revolution processes are running in the session.
+- **Next launch** lets you switch profiles and check the account before launching. A profile change affects future launches.
+- **CPU activity** shows system-wide use. Choose 20 or 60 seconds, then hover over the line or focus the chart and use the arrow keys. Escape returns to the current sample.
+- Narrow windows use an icon sidebar. Hover over an icon for the label and shortcut.
+
 ## Profiles and display
 
 - Save different launch settings for different BSS setups. **Next launch** shows the Windows account, apps, resolution and clipboard choice. Switching a profile leaves open apps signed in.
@@ -48,5 +56,7 @@ For troubleshooting use **Help → Diagnostics**. Review any report before shari
 Use Windows, PowerShell 7 and the .NET 10 SDK. Run **./Studio/Build.ps1** as a standard user. It publishes a self-contained x86 client for x64 Windows and runs the offline checks. WiX 5 with its UI and Util extensions is required to build the MSI.
 
 [Testing notes](Studio/Checks.txt) · [Release process](RELEASING.md) · [MIT license](LICENSE)
+
+The interface uses [Lucide](https://lucide.dev/) icons under the [included licenses](Studio/Lucide-LICENSE.txt). The navigation and grouping draw on [PowerToys](https://github.com/microsoft/PowerToys/tree/main/src/settings-ui), [WinUI Gallery](https://github.com/microsoft/WinUI-Gallery) and [Linear’s design notes](https://linear.app/now/how-we-redesigned-the-linear-ui).
 
 MultiSeat is an independent project. Roblox, Bee Swarm Simulator and Revolution Macro are separate products and are not bundled. Follow the rules of the services you use.
