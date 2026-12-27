@@ -245,11 +245,12 @@ public partial class Shell {
             Alert("Missing or invalid "+files[i]+". Choose the installed file first.");return;
         }
         launching=true;
-        string[] cleanup;
-        try{cleanup=await OpenCleanup();}
+        ReviewItem[] matches;
+        try{matches=await OpenCleanup();}
         finally{launching=false;}
         if(generation!=scanGeneration||!CurrentReview()||!Program.Remote)return;
-        if(MessageBox.Show(this,"Open "+AppLabel(mask)+" as "+Environment.UserName+" in this session?\n\n"+string.Join("\n\n",indices.Select(i=>selected[i]))+CleanupNotice(cleanup),"Confirm app launch",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        var cleanup=ReviewLaunch(indices.Select(i=>selected[i]!).ToArray(),matches);
+        if(cleanup==null)return;
         if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
         generation=++scanGeneration; // Cancel an earlier post-launch check before starting again.
         launching=true;

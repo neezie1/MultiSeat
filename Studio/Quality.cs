@@ -219,8 +219,8 @@ public partial class Shell{
             if(ButtonFor("Restart MultiSeat").Visibility!=Visibility.Collapsed)return false;
             Category("Viewer");_=ButtonFor(windowOptions.AppAlerts?"Disable alerts":"Enable alerts");
             try{
-                if(LoadCleanup().Length!=0||CleanupNotice([])!="")return false;
-                if(!CleanForLaunch(["Spotify"],()=>true).GetAwaiter().GetResult().Equals(""))return false;
+                if(LoadCleanup().Length!=0||!CheckLaunchReview())return false;
+                if(!CleanForLaunch([new ReviewItem("Spotify",new Target(1,1,"spotify",1,1,@"D:\Apps\Spotify.exe"),0)],()=>true).GetAwaiter().GetResult().Equals(""))return false;
                 if(CleanupInventory.ProductMatches("ChatGPT","Codex")||CleanupInventory.ProductMatches("ChatGPT",null)||
                     !CleanupInventory.ProductMatches("ChatGPT","ChatGPT"))return false;
                 var scanRoot=Path.Combine(dir,"inventory");
@@ -247,19 +247,26 @@ public partial class Shell{
                     Directory.Delete(scanRoot);
                 }
                 var windows=new System.Collections.Generic.Dictionary<string,Usage>{
-                    ["Spotify"]=new Usage{Window=new Target(1,1,"spotify")},
+                    ["Spotify"]=new Usage{Window=new Target(1,1,"spotify",1,1,@"D:\Apps\Spotify.exe")},
                     ["Steam"]=new Usage(),
-                    ["Windows"]=new Usage{Window=new Target(2,2,"explorer")}
+                    ["Windows"]=new Usage{Window=new Target(2,2,"explorer",1,2,@"C:\Windows\explorer.exe")}
                 };
-                if(!MatchingWindows(["Steam","Spotify","Discord","Windows"],windows).SequenceEqual(new[]{"Spotify"}))return false;
+                if(!MatchingWindows(["Steam","Spotify","Discord","Windows"],windows).Select(x=>x.Key).SequenceEqual(new[]{"Spotify"}))return false;
                 const string firstApp=@"exe|D:\Portable\One\Sketch.exe",otherApp=@"exe|E:\Programs\Two\Sketch.exe";
                 if(!CanClean([firstApp],[firstApp],firstApp)||CanClean([firstApp],[otherApp],firstApp)||
-                   SafeChoices([firstApp,otherApp]).Length!=2||!CleanupNotice([firstApp]).Contains("Sketch.exe"))return false;
+                   SafeChoices([firstApp,otherApp]).Length!=2||CleanupInventory.Display(firstApp)!="Sketch.exe")return false;
                 foreach(string invalid in new[]{@"exe|\\server\share\App.exe",@"exe|C:\Windows\System32\cmd.exe",
                     @"exe|C:\Tools\..\app.exe",@"exe|C:\Apps\RobloxPlayerBeta.exe",@"exe|D:\User\RevolutionMacro.exe",
                     @"exe|C:\Apps\MultiSeat.exe",@"exe|E:\Tools\foo.dll",@"exe|C:\Bin\MsMpEng.exe",@"exe|C:\Tools\app.exe -arg"})
                     if(SafeChoices([firstApp,invalid]).Length!=0)return false;
-                sampleCleanup=[firstApp,otherApp,"Steam"];
+                var readout=new CleanupInventory.Activity();
+                readout.Record(0,5,1024);
+                readout.Record(1,5,7000);
+                readout.Record(5,5,250);
+                readout.Record(5,5,60);
+                var measured=readout.Apply(new CleanupInventory.Entry("Steam","Steam","Installed"));
+                if(!measured.OnSecond||!measured.Running||!measured.Elsewhere||measured.SecondBytes!=310)return false;
+                sampleCleanup=[firstApp,otherApp,"Steam","Discord"];
                 Click("Choose apps");
                 var query=Children(Panel).OfType<TextBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Search apps");
                 var mode=Children(Panel).OfType<ComboBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Filter apps");
@@ -269,6 +276,9 @@ public partial class Shell{
                 matching.Single(b=>b.ToolTip as string==firstApp[4..]).IsChecked=true;
                 query.Clear();mode.SelectedIndex=1;
                 if(!Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Steam"))return false;
+                mode.SelectedIndex=3;
+                if(!Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Steam")||
+                    Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Discord"))return false;
                 mode.SelectedIndex=2;
                 if(Children(Panel).OfType<CheckBox>().Single(b=>b.ToolTip as string==firstApp[4..]).IsChecked!=true)return false;
                 Click("Save selection");
@@ -313,7 +323,7 @@ public partial class Shell{
                 }
                 foreach(var name in CleanupChoices){
                     if(!CanClean([name],[name],name)||CanClean([],[name],name)||CanClean([name],[],name)||
-                        SafeChoices([name,name]).Length!=1||!CleanupNotice([name]).Contains(name))return false;
+                        SafeChoices([name,name]).Length!=1||CleanupInventory.Display(name)!=name)return false;
                 }
             }finally{File.Delete(CleanupFile);}
             var viewerSettings=windowOptions;

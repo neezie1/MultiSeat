@@ -1,4 +1,4 @@
-MultiSeat 1.11.11 beta | Desktop and account checks
+MultiSeat 1.11.12 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -14,6 +14,8 @@ covers app status and account mismatches, and 149 covers mini view bounds.
 Exits 200 to 202 cover cross-desktop preference changes, a busy writer
 and damaged settings. Exit 203 covers launch timing, cancellation, slow
 starts and wrong-account detection using simulated window states.
+Launch review checks include replacement processes, changed window handles,
+per-launch choices and private memory totals limited to the child session.
 App picker checks cover portable apps on different drives, identical
 filenames, search and selection filters, protected paths, rescans and
 old cleanup lists. No real process receives a close request in these tests.

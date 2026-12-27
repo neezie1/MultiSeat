@@ -22,6 +22,11 @@ internal static partial class CleanupInventory {
     internal static readonly StringComparer Compare=StringComparer.OrdinalIgnoreCase;
     internal sealed record Entry(string Key,string Name,string Source,bool Running=false){
         internal ImageSource? Icon{get;init;}
+        internal bool OnSecond{get;init;}
+        internal bool Elsewhere{get;init;}
+        internal long SecondBytes{get;init;}
+        internal string Location=>OnSecond?(Elsewhere?"Both desktops":"Desktop 2"):
+            Running?(Elsewhere?"Other desktop":"Running"):Source;
         internal string File=>Key.StartsWith(Prefix,StringComparison.Ordinal)?Key[Prefix.Length..]:"";
     }
     static readonly string[] Reserved=[
@@ -149,10 +154,30 @@ internal static partial class CleanupInventory {
             }catch(Exception){}
         }
     }
+    // Only charge processes in the active second session to its memory figure.
+    // Other sessions can explain a running badge but can never become close targets.
+    internal sealed class Activity {
+        internal bool Second,Other;
+        internal long Bytes;
+        internal void Record(int session,int child,long bytes){
+            if(session<=0)return;
+            if(session!=child){Other=true;return;}
+            Second=true;
+            if(bytes>0)Bytes+=bytes;
+        }
+        internal Entry Apply(Entry value)=>value with{Running=Second||Other,OnSecond=Second,Elsewhere=Other,SecondBytes=Bytes};
+    }
     internal static Entry[] ScanAll(string[] saved){
         var entries=new Dictionary<string,Entry>(Compare);
         var checkedFiles=new HashSet<string>(Compare);
-        var live=new HashSet<string>(Compare);
+        var live=new Dictionary<string,Activity>(Compare);
+        int child=Program.Remote?Program.Session:Program.Child;
+        void Observe(string key,Process p){
+            if(!live.TryGetValue(key,out var activity))live[key]=activity=new Activity();
+            long bytes=0;
+            if(child==p.SessionId)try{bytes=p.PrivateMemorySize64;}catch(System.ComponentModel.Win32Exception){}
+            activity.Record(p.SessionId,child,bytes);
+        }
         var icons=new Dictionary<string,string>(Compare);
         void Add(string path,string source,string? name=null){
             if(path.Length<7||path[1]!=':'||path[2]!='\\'||!path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||!checkedFiles.Add(path))return;
@@ -177,16 +202,17 @@ internal static partial class CleanupInventory {
                     entries.TryAdd(label,new(label,label,"Running"));
                     if(!icons.ContainsKey(label)&&ImagePath(p) is {} knownPath&&FileLabel(knownPath)==label)
                         icons[label]=knownPath;
-                    live.Add(label);continue;
+                    Observe(label,p);continue;
                 }
                 if(ImagePath(p) is not {} path)continue;
                 var key=Prefix+path;
-                live.Add(key);
+                Observe(key,p);
                 if(!entries.ContainsKey(key)&&p.MainWindowHandle!=0)Add(path,"Running");
             }catch(Exception){}
         }
-        return entries.Values.Select(e=>e with{Running=live.Contains(e.Key),
-                Icon=SmallIcon(icons.GetValueOrDefault(e.Key)??e.File)})
-            .OrderByDescending(e=>e.Running).ThenBy(e=>e.Name,Compare).ToArray();
+        return entries.Values.Select(e=>live.TryGetValue(e.Key,out var activity)?activity.Apply(e):e)
+            .Select(e=>e with{Icon=SmallIcon(icons.GetValueOrDefault(e.Key)??e.File)})
+            .OrderByDescending(e=>e.OnSecond).ThenByDescending(e=>e.SecondBytes)
+            .ThenByDescending(e=>e.Running).ThenBy(e=>e.Name,Compare).ToArray();
     }
 }

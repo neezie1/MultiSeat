@@ -91,7 +91,7 @@ public partial class Shell {
         var search=new TextBox{MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center,MaxLength=96,
             ToolTip="Search app name or executable",Margin=new Thickness(0,0,8,0)};
         AutomationProperties.SetName(search,"Search apps");
-        var tabs=new ComboBox{ItemsSource=new[]{"All apps","Running","Selected"},SelectedIndex=0,
+        var tabs=new ComboBox{ItemsSource=new[]{"All apps","Running","Selected","Desktop 2"},SelectedIndex=0,
             MinWidth=124,MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center};
         AutomationProperties.SetName(tabs,"Filter apps");
         var options=new StackPanel();
@@ -109,7 +109,9 @@ public partial class Shell {
         }
         Summary();
         void Counts(){
-            counter.Text=$"{draft.Count} selected";
+            long bytes=detected.Where(e=>draft.Contains(e.Key)).Sum(e=>e.SecondBytes);
+            counter.Text=bytes>0?$"{draft.Count} selected · {bytes/1048576d:N0} MB":$"{draft.Count} selected";
+            counter.ToolTip="Private memory of selected apps on Desktop 2 at the last scan. Some may stay in the tray.";
             clear.IsEnabled=!scanning&&draft.Count>0;
             save.IsEnabled=!scanning&&(detected.Count>0||current.Length>0||draft.Count>0);
         }
@@ -117,7 +119,7 @@ public partial class Shell {
             if(scanning)return;
             options.Children.Clear();
             string query=search.Text.Trim();
-            var shown=detected.Where(e=>(tabs.SelectedIndex switch{1=>e.Running,2=>draft.Contains(e.Key),_=>true})&&
+            var shown=detected.Where(e=>(tabs.SelectedIndex switch{1=>e.Running,2=>draft.Contains(e.Key),3=>e.OnSecond,_=>true})&&
                 (e.Name.Contains(query,StringComparison.OrdinalIgnoreCase)||
                  CleanupInventory.Display(e.Key).Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
             message.Text=detected.Count==0?"No eligible apps found. Browse for a desktop app.":
@@ -153,14 +155,19 @@ public partial class Shell {
                     mark.Child=initial;
                 }
                 mark.MouseLeftButtonUp+=(_,_)=>choice.IsChecked=choice.IsChecked!=true;
-                var status=Text(item.Running?"Running":item.Source,12,item.Running?"096542":"Body");
+                string suffix=item.SecondBytes>0?$" · {item.SecondBytes/1048576d:N0} MB":"";
+                var status=Text(item.Location+suffix,12,item.OnSecond?"096542":"Body");
+                if(item.SecondBytes>0)status.ToolTip="Private memory on Desktop 2 at the last scan.";
                 status.VerticalAlignment=VerticalAlignment.Center;
                 var line=new DockPanel();
                 line.Children.Add(mark);line.Children.Add(Pair(choice,status));
                 options.Children.Add(new Border{Child=line,Padding=new Thickness(4,3,10,3),
                     BorderBrush=Graphic.Ink("Border"),BorderThickness=new Thickness(0,0,0,1)});
             }
-            if(shown.Length==0&&detected.Count>0)options.Children.Add(Label("No matches. Try another filter or search."));
+            if(shown.Length==0&&detected.Count>0)options.Children.Add(Label(
+                tabs.SelectedIndex==3&&query==""?"No eligible apps detected on Desktop 2. Connect and scan again.":
+                tabs.SelectedIndex==2&&query==""?"No apps selected. Choose All apps to make a selection.":
+                "No matches. Try another filter or search."));
             var present=detected.Select(e=>e.Key).ToHashSet(CleanupInventory.Compare);
             var absent=SafeChoices(draft.ToArray()).Where(name=>!present.Contains(name)).Select(CleanupInventory.Display).ToArray();
             missing.Text=absent.Length==0?"":"Selected but not detected · "+string.Join(", ",absent.Take(4))+
@@ -177,7 +184,8 @@ public partial class Shell {
             try{
                 var saved=draft.ToArray();
                 var result=production?await Task.Run(()=>CleanupInventory.ScanAll(saved)):
-                    SafeChoices(sampleCleanup).Select(k=>new CleanupInventory.Entry(k,CleanupInventory.Display(k),"Installed",k=="Steam")).ToArray();
+                    SafeChoices(sampleCleanup).Select(k=>new CleanupInventory.Entry(k,CleanupInventory.Display(k),"Installed",k is "Steam" or "Discord"){
+                        OnSecond=k=="Steam",Elsewhere=k=="Discord",SecondBytes=k=="Steam"?215L*1048576:0}).ToArray();
                 if(!Active())return;
                 detected=result.ToList();
                 scanning=false;Draw();list.ScrollToTop();
@@ -236,20 +244,24 @@ public partial class Shell {
         var actions=new StackPanel{Orientation=Orientation.Horizontal};
         clear.Margin=new Thickness(0,0,8,0);actions.Children.Add(clear);actions.Children.Add(save);
         box.Children.Add(Pair(counter,actions));
-        box.Children.Add(Label("Running includes both desktops. Only your Desktop 2 windows can receive a close request. Save work first."));
+        box.Children.Add(Label("Memory figures cover Desktop 2 only. Save work before confirming any close requests."));
         Panel.Children.Add(box);
     }
     bool ActiveMacro()=>production&&remote&&Program.Remote&&Program.Session>0&&
         SessionActions.State(Program.Session)==0&&MacroSession.Active(Program.Session);
     string[] LaunchCleanup()=>ActiveMacro()?LoadCleanup():[];
-    static string CleanupNotice(string[] selected)=>selected.Length==0?"":
-        "\n\nMacro mode will ask these apps to close in Desktop 2 if open:\n"+string.Join(", ",selected.Select(CleanupInventory.Display))+
-        "\n\nSave work first. Apps may stay in the tray.";
     static bool CanClean(string[] confirmed,string[] latest,string label)=>
         CleanupInventory.Choice(label)&&confirmed.Contains(label,CleanupInventory.Compare)&&latest.Contains(label,CleanupInventory.Compare);
-    static string[] MatchingWindows(string[] saved,System.Collections.Generic.Dictionary<string,Usage> apps)=>
-        saved.Where(name=>CleanupInventory.Choice(name)&&apps.TryGetValue(name,out var usage)&&usage.Window!=null).ToArray();
-    async Task<string[]> OpenCleanup(){
+    sealed record ReviewItem(string Key,Target Window,long Bytes);
+    static ReviewItem[] MatchingWindows(string[] saved,Dictionary<string,Usage> apps){
+        var matches=new List<ReviewItem>();
+        foreach(var key in saved.Distinct(CleanupInventory.Compare)){
+            if(CleanupInventory.Choice(key)&&apps.TryGetValue(key,out var usage)&&usage.Window is {} window)
+                matches.Add(new ReviewItem(key,window,usage.Bytes));
+        }
+        return matches.OrderByDescending(x=>x.Bytes).ToArray();
+    }
+    async Task<ReviewItem[]> OpenCleanup(){
         var saved=LaunchCleanup();
         if(saved.Length==0)return [];
         try{
@@ -270,26 +282,25 @@ public partial class Shell {
                 var list=await OpenCleanup();
                 if(!CurrentPage()||!ActiveMacro())return;
                 if(list.Length==0){Alert("No matching windows to close.");return;}
-                if(!Confirm("Clean up Desktop 2?","Send close requests now?"+CleanupNotice(list)))return;
-                var result=await CleanForLaunch(list,CurrentPage);
+                var approved=ReviewLaunch([],list);
+                if(approved==null||!CurrentPage())return;
+                var result=await CleanForLaunch(approved,CurrentPage);
                 if(CurrentPage())Alert(result.Length>0?result.Trim():"No matching windows to close.");
             }finally{button.IsEnabled=true;}
         };
     }
-    async Task<string> CleanForLaunch(string[] confirmed,Func<bool> current){
-        if(confirmed.Length==0||!ActiveMacro())return "";
-        try{
-            var targets=await Task.Run(()=>SnapshotApps(Program.Session,confirmed));
-            int requested=0,skipped=0;
-            foreach(string label in confirmed){
-                if(!targets.TryGetValue(label,out var usage))continue;
-                if(!current()||!ActiveMacro())break;
-                if(usage.Window is not {} target||!CanClean(confirmed,LoadCleanup(),label)){skipped++;continue;}
-                if(RequestOptionalClose(target,label))requested++;else skipped++;
-            }
-            if(requested+skipped==0)return "";
-            string action=requested==1?"1 close request":$"{requested} close requests";
-            return $" Macro mode · {action}, {skipped} skipped.";
-        }catch(Exception){return " Cleanup unavailable. No further requests sent.";}
+    async Task<string> CleanForLaunch(ReviewItem[] approved,Func<bool> current){
+        if(approved.Length==0||!ActiveMacro())return "";
+        int requested=0;
+        // Never substitute a new instance of a selected app after approval.
+        var keys=approved.Select(x=>x.Key).ToArray();
+        foreach(var item in approved){
+            if(!current()||!ActiveMacro())break;
+            if(!CanClean(keys,LoadCleanup(),item.Key))continue;
+            if(RequestOptionalClose(item.Window,item.Key))requested++;
+            if(approved.Length>1)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+        }
+        var action=requested==1?"1 close request":$"{requested} close requests";
+        return $" Desktop 2 · {action}, {approved.Length-requested} skipped.";
     }
 }

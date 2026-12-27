@@ -2,9 +2,9 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
-**[Try 1.11.11 for Windows x64](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.11-preview.1)** · Optional preview
+**[Try 1.11.12 for Windows x64](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.12-preview.1)** · Optional preview
 
-**New in this preview** · Search your own installed and running desktop apps in **Settings → Viewer → Close apps in Macro mode**. The installer also assigns the MultiSeat icon to Start and Installed Apps.
+**New in this preview** · Check which apps are running on Desktop 2, sort them by memory use automatically and review the exact windows before asking them to close. Uncheck any app to leave it open for one launch.
 
 Start with the preview MSI. Get missing apps from **Set up**, or choose **Use setup ZIP** if you already have the [1.11.8 kit](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip). Desktop 2 can now use the ZIP too. Select **Run installer** to finish Roblox setup.
 
@@ -62,9 +62,13 @@ In **Settings → Viewer**, enable **Macro mode** before connecting. It starts a
 
 [See the app picker](docs/macro-cleanup.png)
 
-1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. Nothing is selected by default. Use **Running** or **Selected** to narrow the list. **Browse** can add a portable desktop executable.
-2. Open Desktop 2 using2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Review the matching open windows in the launch confirmation and save any work before confirming.
+1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. Nothing is selected by default. Filter by **Desktop 2** to see apps there first, ordered by private memory. **Running** includes other sessions. **Selected** shows your current choices. **Browse** can add a portable desktop executable.
+2. Open Desktop 2 using2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Save your work and review the matching windows. Uncheck individual apps or choose **Keep all open** to skip cleanup this time. Your saved list stays intact.
 3. If the game is already running, use **Clean up now** on **Launch apps** or **Help → Desktop 2 resources** inside Desktop 2. To disable cleanup, choose **Clear selection** and **Save selection**.
+
+[Review a launch in light mode](docs/review-light.png) · [Dark mode](docs/review-dark.png)
+
+Memory figures show private memory at the last scan. Apps may keep background processes running, so the figures are only a guide. A window that changes or restarts after you open the review will be skipped. Use **Clean up now** to review it again.
 
 Each PC builds its own list on demand. MultiSeat checks the Start menu, registered app paths, known install folders and running processes for your account. **Running** can include either desktop. Apps with no accessible desktop executable, some Store apps and protected tools may be missing. If an app moves after an update, scan again and pick its new path. Saved labels and local executable paths stay in your Windows profile.
 

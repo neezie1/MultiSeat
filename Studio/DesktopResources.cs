@@ -16,7 +16,14 @@ public partial class Shell {
     internal static string? OptionalApp(string name)=>CleanupInventory.Label(name);
     internal static bool MayCloseApp(bool inside,int session,int current,bool owned,string name)=>
         inside&&session>0&&session==current&&owned&&OptionalApp(name)!=null;
-    sealed record Target(int Pid,long Start,string Name);
+    sealed record Target(int Pid,long Start,string Name,int Session,nint Handle,string Image);
+    static bool SameWindow(Target reviewed,Target now)=>reviewed.Pid>0&&reviewed.Start>0&&
+        reviewed.Session>0&&reviewed.Handle!=0&&reviewed.Image.Length>0&&reviewed==now;
+    static Target? ReadTarget(Process p,SecurityIdentifier user){
+        if(p.SessionId!=Program.Session||p.MainWindowHandle==0||!MacroGuard.SameUser(p.Id,user)||
+           CleanupInventory.ImagePath(p) is not {Length:>0} image)return null;
+        return new Target(p.Id,p.StartTime.ToFileTimeUtc(),p.ProcessName,p.SessionId,p.MainWindowHandle,image);
+    }
     sealed class Usage {
         internal long Bytes;
         internal int Count;
@@ -24,6 +31,7 @@ public partial class Shell {
     }
     static Dictionary<string,Usage> SnapshotApps(int id,string[]? selected=null){
         var groups=new Dictionary<string,Usage>(CleanupInventory.Compare);
+        var wanted=selected?.ToHashSet(CleanupInventory.Compare);
         var custom=(selected??[]).Where(k=>k.StartsWith(CleanupInventory.Prefix,StringComparison.Ordinal))
             .ToHashSet(CleanupInventory.Compare);
         var stems=custom.Select(k=>Path.GetFileNameWithoutExtension(k[CleanupInventory.Prefix.Length..])).ToHashSet(CleanupInventory.Compare);
@@ -34,22 +42,24 @@ public partial class Shell {
                 if(p.SessionId!=id)continue;
                 string name=p.ProcessName;
                 var optional=CleanupInventory.RunningLabel(p);
+                if(wanted!=null&&(optional==null?!stems.Contains(name):!wanted.Contains(optional)))continue;
                 // Only inspect paths for explicitly selected candidates in the local child.
                 if(optional==null&&custom.Count!=0&&id==Program.Session&&
                    stems.Contains(name)&&
                    p.MainWindowHandle!=0&&MacroGuard.SameUser(p.Id,user)&&
                    CleanupInventory.LiveKey(p) is {} key&&custom.Contains(key))optional=key;
+                if(wanted!=null&&optional==null)continue;
                 string label=optional??(name.ToLowerInvariant() switch {
                     "robloxplayerbeta"=>"Roblox","revolutionmacro"=>"Revolution",
                     "multiseat"=>"MultiSeat","explorer"=>"Windows Explorer",
                     _=>"Windows and other processes"
                 });
-                long memory=selected==null?p.PrivateMemorySize64:0;
+                long memory=0;
+                try{memory=p.PrivateMemorySize64;}catch(System.ComponentModel.Win32Exception){}
                 if(!groups.TryGetValue(label,out var usage))groups[label]=usage=new Usage();
                 usage.Bytes+=memory;usage.Count++;
-                if(optional!=null&&usage.Window==null&&id==Program.Session&&p.MainWindowHandle!=0&&
-                    MacroGuard.SameUser(p.Id,user))
-                    usage.Window=new Target(p.Id,p.StartTime.ToFileTimeUtc(),name);
+                if(optional!=null&&usage.Window==null&&id==Program.Session)
+                    usage.Window=ReadTarget(p,user);
             }catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception
                     or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException){}
         }
@@ -68,10 +78,13 @@ public partial class Shell {
         try{
             using var p=Process.GetProcessById(target.Pid);
             using var identity=WindowsIdentity.GetCurrent();
-            if(identity.User is not {} user||p.StartTime.ToFileTimeUtc()!=target.Start||
-                p.ProcessName!=target.Name||p.MainWindowHandle==0||p.SessionId!=Program.Session||
-                !MacroGuard.SameUser(p.Id,user)||!CleanupInventory.Compare.Equals(CleanupInventory.LiveKey(p),label))return false;
-            if(custom?!ActiveMacro():!MayCloseApp(remote&&Program.Remote,p.SessionId,Program.Session,true,p.ProcessName))return false;
+            if(identity.User is not {} user||ReadTarget(p,user) is not {} now||!SameWindow(target,now)||
+                !CleanupInventory.Compare.Equals(CleanupInventory.LiveKey(p),label))return false;
+            if(!Program.Remote||p.HasExited)return false;
+            if(custom&&!ActiveMacro())return false;
+            if(!custom&&!MayCloseApp(remote,p.SessionId,Program.Session,true,p.ProcessName))return false;
+            p.Refresh();
+            if(ReadTarget(p,user) is not {} last||!SameWindow(target,last))return false;
             if(!p.CloseMainWindow())return false;
             return true;
         }catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception

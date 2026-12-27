@@ -1,4 +1,4 @@
-MultiSeat 1.11.11 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.12 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -91,7 +91,7 @@ prefer full-size startup. Performance depends on your PC and workload.
 In Settings > Viewer > Close apps in Macro mode, choose optional apps
 and save the selection. Nothing is selected by default. Each PC checks
 its own Start menu, registered apps and running programs for your account.
-Search by name, use Running or Selected to narrow the list, or choose Browse
+Search by name, filter by Desktop 2, Running or Selected, or choose Browse
 for a portable Windows desktop app. Some Store apps and background-only
 tools have no accessible desktop executable or main window.
 Selections stay local to your Windows profile. If an app moves after an
@@ -101,7 +101,12 @@ Roblox or Revolution in a connected Macro mode viewer, check the open windows
 in the launch confirmation. Save work before confirming. You can also
 choose Clean up now inside Desktop 2 on the Launch apps page or under
 Help > Desktop 2 resources. Use the same Windows user as the viewer.
-Each request targets one main window per selected app in Desktop 2.
+The Desktop 2 filter shows detected apps there in order of private memory.
+Numbers come from the last scan and do not predict how much RAM will be
+freed. Uncheck an app to keep it open this time or choose Keep all open
+before launching. These changes do not edit your saved choices.
+Each request targets one reviewed main window per selected app in Desktop 2.
+A replacement process or changed window is skipped. Scan again to review it.
 Apps without a window are skipped. Apps may prompt or stay in the tray.
 To turn cleanup off, clear the selection and save it.
 
