@@ -136,6 +136,7 @@ public partial class Shell:Window {
         if(Menu.SelectedIndex!=nav)Menu.SelectedIndex=nav;else RenderPage(page);
     }
     void RenderPage(int page){
+        installJob?.Cancel();
         scanGeneration++;
         if(page!=2)launchMask=0;
         ResetActions();
@@ -217,7 +218,7 @@ public partial class Shell:Window {
             using var p=Process.Start(new ProcessStartInfo(AppUpdates.StablePath,enable?"--enable":"--disable"){UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory});
             if(p==null)throw new InvalidOperationException();
             await p.WaitForExitAsync();
-            result=p.ExitCode==0&&Program.Enabled==enable?(enable?"Desktop 2 is enabled. Open it from Overview.":"Child sessions are disabled."):"Windows could not change this setting. Check for an active child session.";
+            result=p.ExitCode==0&&Program.Enabled==enable?(enable?"Desktop 2 is enabled.":"Child sessions are disabled."):"Windows could not change this setting. Check for an active child session.";
         }catch(Exception){result="Setup didn't finish. Check Windows permissions and try again.";}
         finally{changing=false;Menu.IsEnabled=true;}
         if(Menu.SelectedIndex==3)Go(3);

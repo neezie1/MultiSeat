@@ -37,10 +37,10 @@ internal static class DesktopAccounts {
     }
     internal record Choice(string Name,string Caption,bool Available=true);
     internal static List<Choice> Options(string current,string selected,IEnumerable<string> local){
-        var choices=new List<Choice>{new("",current+"  ·  Current account")};
+        var choices=new List<Choice>{new("",current+"  ·  Current")};
         foreach(var name in local)
             if(!current.Equals(name,StringComparison.OrdinalIgnoreCase))
-                choices.Add(new(name,name+"  ·  Local account"));
+                choices.Add(new(name,name+"  ·  Local"));
         // Never turn an unavailable saved account into a current-user launch.
         if(!choices.Any(c=>c.Name.Equals(selected,StringComparison.OrdinalIgnoreCase)))
             choices.Add(new(selected,selected+"  ·  Unavailable",false));

@@ -36,10 +36,14 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
     internal static bool Allowed(Uri uri)=>uri.IsAbsoluteUri&&uri.Scheme=="https"&&uri.IsDefaultPort&&uri.UserInfo==""&&
         (uri.Host=="release-assets.githubusercontent.com"||
          uri.Host=="github.com"&&uri.AbsolutePath.StartsWith("/neezie1/MultiSeat/releases/",StringComparison.OrdinalIgnoreCase));
-    internal static async Task Fetch(string address,Stream destination,long limit,CancellationToken token){
+    internal static Task Fetch(string address,Stream destination,long limit,CancellationToken token)=>
+        FetchChecked(address,destination,limit,token,Allowed);
+    internal static async Task FetchChecked(string address,Stream destination,long limit,CancellationToken token,
+        Func<Uri,bool> allowed,IProgress<long>? bytes=null){
+        long received=0,last=0;
         Uri uri=new(address);
         for(int hop=0;hop<5;hop++){
-            if(!Allowed(uri))throw new InvalidDataException();
+            if(!allowed(uri))throw new InvalidDataException();
             using var request=new HttpRequestMessage(HttpMethod.Get,uri);
             request.Headers.UserAgent.ParseAdd("MultiSeat/"+Current);
             request.Headers.CacheControl=new(){NoCache=true};
@@ -55,6 +59,8 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
             while((count=await source.ReadAsync(buffer,token).ConfigureAwait(false))>0){
                 if((limit-=count)<0)throw new InvalidDataException();
                 await destination.WriteAsync(buffer.AsMemory(0,count),token).ConfigureAwait(false);
+                received+=count;
+                if(received-last>=1048576){bytes?.Report(received);last=received;}
             }
             return;
         }

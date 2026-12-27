@@ -227,8 +227,8 @@ public partial class Shell{
     bool querying;
     int lastChild=int.MinValue;
     long nextPoll;
-    void SetApp(int i,bool? running,bool unknown=false){
-        var label=unknown?"Unknown":running switch{true=>"Running",false=>"Idle",_=>"Checking"};
+    void SetApp(int i,bool? running,bool unknown=false,bool offline=false){
+        var label=offline?"Offline":unknown?"Unknown":running switch{true=>"Running",false=>"Not running",_=>"Checking"};
         if(processes[i].Text==label)return;
         processes[i].Text=label;
         processes[i].Foreground=Graphic.Ink(running==true?"056243":"525B67");
@@ -238,7 +238,7 @@ public partial class Shell{
     async void RefreshApps(int child){
         if(lastChild!=child){
             lastChild=child;nextPoll=0;
-            for(int i=0;i<2;i++)SetApp(i,child>0?null:false);
+            for(int i=0;i<2;i++)SetApp(i,child>0?null:false,offline:child<=0);
         }
         if(querying||child<=0||!SamplingAllowed||Environment.TickCount64<nextPoll)return;
         querying=true;

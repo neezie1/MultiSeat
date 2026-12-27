@@ -102,6 +102,7 @@ static class Program {
 #endif
         if(args is ["--verify-release"])return Release.Probe().GetAwaiter().GetResult();
         if(args is ["--check"])return Checks.Run();
+        if(args is ["--check-headless"])return Checks.Run(headless:true);
         if(args is ["--stress"])return StressChecks.Run();
         if(args is ["--bee-swarm"]){
             (WantViewer,RequestedApps)=BeeSwarmRoute(Remote,File.Exists(Profiles.FileName(Options.Folder)));

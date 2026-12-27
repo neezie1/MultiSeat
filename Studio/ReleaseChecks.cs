@@ -9,6 +9,14 @@ namespace Studio;
 
 static class ReleaseChecks {
     static bool CheckUpdates(){
+        if(!AppInstall.Allowed(0,new Uri("https://setup.rbxcdn.com/version-1234-RobloxPlayerInstaller.exe"))||
+            !AppInstall.Allowed(1,new Uri("https://github.com/nosyliam/revolution-macro/releases/download/v0.9d-hotfix5/RevolutionMacro.exe")))return false;
+        foreach(var wrong in new[]{"https://setup.rbxcdn.com.invalid/RobloxPlayerInstaller.exe",
+            "https://setup.rbxcdn.com/other.exe","https://github.com/other/releases/download/x/RevolutionMacro.exe",
+            "http://setup.rbxcdn.com/RobloxPlayerInstaller.exe","https://user@setup.rbxcdn.com/RobloxPlayerInstaller.exe",
+            "https://setup.rbxcdn.com:8000/RobloxPlayerInstaller.exe","https://www.roblox.com/download/client?os=other"}){
+            if(AppInstall.Allowed(0,new Uri(wrong))||AppInstall.Allowed(1,new Uri(wrong)))return false;
+        }
         using var key=System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
         string testKey=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
         byte[] bytes=[1,2,3];

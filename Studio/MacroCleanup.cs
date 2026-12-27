@@ -79,7 +79,9 @@ public partial class Shell {
         var options=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Margin=new Thickness(0,10,0,10)};
         var message=Label("");
         var missing=Label("");
-        missing.Margin=new Thickness(0,0,0,8);
+        var forget=Secondary("Remove missing",()=>{});
+        var missingRow=Pair(missing,forget);
+        missingRow.Margin=new Thickness(0,0,0,8);
         var draft=current.ToHashSet();
         string[] detected=[];
         int revision=0;
@@ -104,16 +106,16 @@ public partial class Shell {
                 choice.Unchecked+=(_,_)=>draft.Remove(name);
                 options.Children.Add(choice);
             }
-            var absent=current.Where(name=>draft.Contains(name)&&!detected.Contains(name)).ToArray();
-            missing.Text=absent.Length==0?"":"Saved but not detected · "+string.Join(", ",absent);
-            missing.Visibility=absent.Length==0?Visibility.Collapsed:Visibility.Visible;
-            clear.IsEnabled=save.IsEnabled=detected.Length>0||current.Length>0;
+            var absent=CleanupChoices.Where(name=>draft.Contains(name)&&!detected.Contains(name)).ToArray();
+            missing.Text=absent.Length==0?"":"Selected but not detected · "+string.Join(", ",absent);
+            missingRow.Visibility=absent.Length==0?Visibility.Collapsed:Visibility.Visible;
+            clear.IsEnabled=save.IsEnabled=detected.Length>0||current.Length>0||draft.Count>0;
         }
         async Task Scan(){
             int request=++revision;
             refresh.IsEnabled=clear.IsEnabled=save.IsEnabled=false;
             message.Text="Checking installed and running apps…";
-            missing.Visibility=Visibility.Collapsed;
+            missingRow.Visibility=Visibility.Collapsed;
             options.Children.Clear();
             bool Active()=>request==revision&&Panel.IsAncestorOf(box)&&!quitting&&!shutdown;
             try{
@@ -135,11 +137,12 @@ public partial class Shell {
             box.Visibility=Visibility.Visible;toggle.Content="Cancel";
             discovery=Scan();
         };
+        forget.Click+=(_,_)=>{draft.IntersectWith(detected);Draw();};
         clear.Click+=(_,_)=>{draft.Clear();Draw();};
         refresh.Click+=(_,_)=>{discovery=Scan();};
         box.Children.Add(Pair(message,refresh));
         box.Children.Add(options);
-        box.Children.Add(missing);
+        box.Children.Add(missingRow);
         save.Click+=(_,_)=>{
             if(!current.SequenceEqual(LoadCleanup())){Alert("Saved choices changed. Reopen the picker to refresh.");return;}
             var selected=CleanupChoices.Where(draft.Contains).ToArray();

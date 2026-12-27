@@ -1,7 +1,11 @@
-MultiSeat 1.11.7 beta | Desktop and account checks
+MultiSeat 1.11.8 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
+Use --check-headless for background testing without opening the viewer
+or exercising the window show/hide tests. This includes first setup, account
+changes, app scan, publisher download URLs and launcher checks. The standard
+checks do not download or run either third-party app.
 The viewer probe runs off screen without signing in or launching games.
 The setup checks cover account selection, unavailable accounts, shortcut
 routing, theme persistence, preserving drafts, live launch summaries and app discovery.
@@ -14,6 +18,10 @@ checks the public manifest and downloads the matching MSI to a temporary
 stream without running it. The app package must also verify and match
 the published executable running this check. Exit 151 means the published version differs,
 and 152 means the fetch or verification failed.
+The app scan checks for Windows executable headers and complete sections.
+This is a structural check and does not identify the publisher. The tests
+cover per-user and shared folders, partial files, older valid versions,
+first-run choices, manual deselection, and saved profile preservation.
 Exit 61 covers UI flows. The cleanup picker tests exercise empty and populated scans,
 versioned app folders, removed executables, Codex exclusion, duplicate
 matches, rescan, stale selections and eligible window filtering.

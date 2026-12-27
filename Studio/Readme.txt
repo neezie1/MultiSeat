@@ -1,18 +1,24 @@
-MultiSeat 1.11.7 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.8 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
-1. Install the MSI. When upgrading, finish your game, save work on
-   Desktop 2, close any open launchers and quit MultiSeat from the tray.
-2. Choose Set up. Keep your Windows account or select a local standard
-   account for the apps. Select the apps and click Save and continue.
-3. Enable Desktop 2 if prompted, then open it. Windows may ask for your
-   sign-in. Use the current Windows account for the viewer.
-4. Inside Desktop 2, open MultiSeat - Bee Swarm. If you chose another
-   user, sign in as that user in the launcher. Check Run as before
-   launching. Use Get or Browse if an app is missing.
-5. After Bee Swarm loads, choose Start in Revolution. Close any idle
-   copy of Revolution on your main desktop first.
+1. Install MultiSeat once. Open Set up and keep your current Windows
+   account, or use Change account to choose a separate app sign-in.
+2. Review the detected apps. Get Roblox downloads the signed installer.
+   Confirm before running it. Install beside Revolution saves the verified
+   app for this account. No reinstall is needed for detected apps.
+3. Select Save and continue. Enable and open Desktop 2 if prompted.
+   Windows may ask for your current Windows sign-in.
+4. In Desktop 2, double-click MultiSeat - Bee Swarm. If you chose another
+   Windows user, sign in as that user in the launcher. Use Get or Browse
+   here for any apps missing from that account.
+5. Choose Launch both apps. Check your Roblox login. Once Bee Swarm
+   loads, press Start in Revolution. Close any idle copy on Desktop 1 first.
+
+Roblox setup stays in %LOCALAPPDATA%\MultiSeat\Installers and can be
+reused for 24 hours. Revolution is installed in a separate folder under
+%LOCALAPPDATA%\Programs\RevolutionMacro. Setup never runs Revolution.
+If verification fails, use the publisher page and check again.
 
 Use the profile menu in Next launch to switch saved settings. The panel
 shows your choices as you go through setup. Open apps stay signed in.
@@ -80,7 +86,7 @@ In Settings > Viewer > Close apps in Macro mode, choose optional apps
 and save the selection. Nothing is selected by default. The picker
 checks supported apps installed or running under your account. For a
 portable app, open it and select Scan again. Saved choices that are
-no longer detected stay separate until cleared. When launching
+no longer detected stay separate. Remove missing clears only those choices. When launching
 Roblox or Revolution in a connected Macro mode viewer, check the open windows
 in the launch confirmation. Save work before confirming. You can also
 choose Clean up now inside Desktop 2 on the Launch apps page or under
@@ -100,7 +106,7 @@ MultiSeat checks github.com/neezie1/MultiSeat each time you launch it or
 reopen it from the tray. The main dashboard also checks every 12 hours.
 You can turn this off in Settings > Updates. GitHub
 sees your IP address and app version. No profiles or passwords are sent.
-Starting with 1.11.7, the installed dashboard downloads signed app updates
+Starting with 1.11.6, the installed dashboard downloads signed app updates
 into %LOCALAPPDATA%\MultiSeat\Updates. Each Windows user has their own cache.
 Updates take effect on the next full start. Hiding to tray keeps your game
 running on the current build. Use Restart MultiSeat in Updates when idle.

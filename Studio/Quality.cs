@@ -11,6 +11,21 @@ using System.Collections.Generic;
 namespace Studio;
 
 internal static class Quality {
+    // Synthetic image headers and an empty section for disk discovery tests.
+    // Fixtures have no instructions or entry point and are never started.
+    internal static void SampleImage(string path){
+        using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write);
+        using var writer=new BinaryWriter(file);
+        file.SetLength(1024);
+        writer.Write((ushort)0x5a4d);
+        file.Position=60;writer.Write(128);
+        file.Position=128;writer.Write(0x4550);
+        writer.Write((ushort)0x14c);writer.Write((ushort)1);
+        file.Position=148;writer.Write((ushort)224);writer.Write((ushort)0x102);
+        writer.Write((ushort)0x10b);
+        file.Position=244;writer.Write(16);
+        file.Position=392;writer.Write(512);writer.Write(512);
+    }
     static bool Same(SecureString pass,char[] expected){
         var p=Marshal.SecureStringToGlobalAllocUnicode(pass);
         try{
@@ -93,11 +108,16 @@ internal static class Quality {
         try{
             if(Shell.Detect(dir,0)!=null||Shell.Detect(dir,1)!=null||Shell.Detect(dir,-1)!=null)return 58;
             foreach(var path in new[]{first,second,rev})Directory.CreateDirectory(path);
-            foreach(var path in new[]{a,b,c})File.WriteAllBytes(path,Array.Empty<byte>());
+            foreach(var path in new[]{a,b,c})SampleImage(path);
+            if(Shell.LocateApp(first,0,[dir])!=b&&Shell.LocateApp(first,0,[dir])!=a)return 59;
             File.SetLastWriteTimeUtc(a,DateTime.UtcNow.AddDays(-1));
             if(Shell.Detect(dir,0)!=b||Shell.Detect(dir,1)!=c)return 59;
-            File.Delete(b);
+            using(var clipped=File.OpenWrite(b))clipped.SetLength(512);
+            if(Shell.Detect(dir,0)!=a||Shell.ExecutableFile(b,"RobloxPlayerBeta.exe"))return 60;
+            File.WriteAllBytes(b,[]);
             if(Shell.Detect(dir,0)!=a)return 60;
+            File.Delete(b);
+            if(Shell.Detect(dir,0)!=a||Shell.LocateApp(first,0,[dir])!=a)return 60;
         }finally{
             foreach(var path in new[]{a,b,c})File.Delete(path);
             foreach(var path in new[]{first,second,roblox,Path.Combine(dir,"Roblox"),rev,Path.Combine(dir,"Programs")})
@@ -210,6 +230,9 @@ public partial class Shell{
                 Directory.CreateDirectory(Path.GetDirectoryName(fixture)!);
                 try{
                     File.WriteAllText(fixture,"test");
+                    if(CleanupInventory.FileLabel(fixture)!=null)return false;
+                    File.Delete(fixture);
+                    Quality.SampleImage(fixture);
                     File.WriteAllText(fixture+".old","test");
                     CleanupInventory.SearchFolders(labels,[scanRoot]);
                     if(!labels.SetEquals(["Discord"])||CleanupInventory.FileLabel("\""+fixture+"\",0")!="Discord"||
@@ -245,7 +268,16 @@ public partial class Shell{
                 if(Listed("Spotify")||!Listed("Steam"))return false;
                 Click("Save selection");
                 if(!LoadCleanup().SequenceEqual(new[]{"Spotify"})||LaunchCleanup().Length!=0)return false;
-                Click("Choose apps");Click("Clear selection");Click("Cancel");
+                Click("Choose apps");
+                var steam=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Steam");
+                steam.IsChecked=true;
+                sampleCleanup=[];
+                Click("Scan again");
+                if(!Children(Panel).OfType<TextBlock>().Any(b=>b.Text.Contains("Spotify, Steam")))return false;
+                sampleCleanup=["Steam"];Click("Scan again");
+                Click("Remove missing");
+                if(!Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Steam"&&b.IsChecked==true))return false;
+                Click("Cancel");
                 if(!LoadCleanup().SequenceEqual(new[]{"Spotify"}))return false;
                 Click("Choose apps");Click("Clear selection");Click("Save selection");
                 if(File.Exists(CleanupFile))return false;
@@ -296,18 +328,37 @@ public partial class Shell{
             File.Delete(Profiles.FileName(dir));
             model=Profiles.Default(new());Go(2);
             if(showStep==null||Current.Account!=""||Current.ShareClipboard)return false;
+            FinishScan();
+            if(Children(Panel).OfType<ComboBox>().Any()||!ButtonFor("Change account").IsEnabled)return false;
+            if(ButtonFor("Get Roblox").Visibility!=Visibility.Visible||ButtonFor("Install").Visibility!=Visibility.Visible)return false;
+            Click("Change account");
             if(Children(Panel).OfType<ComboBox>().Single().SelectedValue as string!="")return false;
             var current=model;
             model=model.Update(0,Current with{Account="MissingSeatTest"});
-            Go(2);
+            Go(2);Click("Change account");
             var account=Children(Panel).OfType<ComboBox>().Single();
             if(account.SelectedValue as string!="MissingSeatTest")return false;
             Click("Continue");
             if(!Children(Panel).OfType<ComboBox>().Any())return false;
             model=current;Go(2);
-            Click("Continue");
             var boxes=Children(Panel).OfType<CheckBox>().ToList();
-            if(boxes.Count!=3||boxes[2].Visibility!=Visibility.Visible||boxes[2].IsChecked!=true)return false;
+            FinishScan();
+            if(boxes.Count!=3||boxes.Take(2).Any(b=>b.IsChecked==true)||boxes[2].Visibility!=Visibility.Collapsed)return false;
+            string setupDir=Path.Combine(dir,"Programs","RevolutionMacro");
+            string setupFile=Path.Combine(setupDir,"RevolutionMacro.exe");
+            Directory.CreateDirectory(setupDir);
+            try{
+                Quality.SampleImage(setupFile);
+                Click("Check again");FinishScan();
+                if(boxes[0].IsChecked==true||boxes[1].IsChecked!=true||boxes[2].Visibility!=Visibility.Visible)return false;
+                if(ButtonFor("Install").Visibility!=Visibility.Collapsed||ButtonFor("Get Roblox").Visibility!=Visibility.Visible)return false;
+                boxes[1].IsChecked=false;
+                Click("Check again");FinishScan();
+                if(boxes[1].IsChecked==true)return false;
+                boxes[1].IsChecked=true;
+            }finally{
+                File.Delete(setupFile);Directory.Delete(setupDir);Directory.Delete(Path.GetDirectoryName(setupDir)!);
+            }
             foreach(var box in boxes)box.IsChecked=false;
             if(boxes[2].Visibility!=Visibility.Collapsed)return false;
             bool PreviewSays(string text)=>Children(Panel).OfType<TextBlock>().Any(t=>t.Text==text);
@@ -318,7 +369,7 @@ public partial class Shell{
             Click("Save and continue");
             if(Notice.Visibility!=Visibility.Visible||File.Exists(Profiles.FileName(dir)))return false;
             boxes[0].IsChecked=true;
-            Click("Back");Click("Continue");
+            Click("Change account");Click("Continue");FinishScan();
             boxes=Children(Panel).OfType<CheckBox>().ToList();
             if(boxes[2].IsChecked!=false||boxes[2].Visibility!=Visibility.Collapsed)return false;
             boxes[1].IsChecked=true;
@@ -328,6 +379,14 @@ public partial class Shell{
             if(Profiles.Load(dir).Active.Apps!=1||Current.Account!=""||Current.Width!=1280)return false;
             Click("Go to overview");
             if(Menu.SelectedIndex!=0)return false;
+            Go(2);FinishScan();
+            boxes=Children(Panel).OfType<CheckBox>().ToList();
+            if(boxes[0].IsChecked!=true||boxes[1].IsChecked==true)return false;
+            SetApp(0,false,offline:true);
+            if(processes[0].Text!="Offline")return false;
+            SetApp(0,false);
+            if(processes[0].Text!="Not running")return false;
+            Go(0);
             remote=true;launchMask=3;Go(2);
             Go(1);FinishScan();
             if(launchMask!=0||CommandBar.Visibility==Visibility.Visible||Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Launch both apps"))return false;
@@ -340,14 +399,14 @@ public partial class Shell{
             Directory.CreateDirectory(mock);
             string testFile=Path.Combine(mock,"RevolutionMacro.exe");
             try{
-                File.WriteAllBytes(testFile,Array.Empty<byte>());
+                Quality.SampleImage(testFile);
                 Click("Check again");
                 if(!ButtonFor("Launch Revolution").IsEnabled||!ButtonFor("Get Roblox Player").IsEnabled)return false;
                 var versions=Path.Combine(dir,"Roblox","Versions");
                 var game=Path.Combine(versions,"RobloxPlayerBeta.exe");
                 Directory.CreateDirectory(versions);
                 try{
-                    File.WriteAllBytes(game,Array.Empty<byte>());
+                    Quality.SampleImage(game);
                     Click("Check again");
                     if(!ButtonFor("Launch both apps").IsEnabled||!ButtonFor("Roblox only").IsEnabled)return false;
                     var exit=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Close this launcher once both apps open");
@@ -376,7 +435,7 @@ public partial class Shell{
             if(HasLaunch())return false;
             var portable=Path.Combine(dir,"RevolutionMacro.exe");
             try{
-                File.WriteAllBytes(portable,Array.Empty<byte>());
+                Quality.SampleImage(portable);
                 browsed[1]=portable;
                 Click("Check again");
                 if(!ButtonFor("Launch Revolution").IsEnabled||chosen[1]!=portable)return false;

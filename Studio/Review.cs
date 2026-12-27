@@ -78,7 +78,7 @@ public partial class Shell {
                 var rev=Path.Combine(dataFolder,"Programs","RevolutionMacro");
                 Directory.CreateDirectory(rb);Directory.CreateDirectory(rev);
                 foreach(var path in new[]{Path.Combine(rb,files[0]),Path.Combine(rev,files[1])}){
-                    using var stub=new FileStream(path,FileMode.OpenOrCreate,FileAccess.Write);
+                    if(!File.Exists(path))Quality.SampleImage(path);
                 }
                 launchMask=3;Go(2);
             }

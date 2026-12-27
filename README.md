@@ -10,11 +10,16 @@ Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Win
 
 ## Quick setup
 
-1. Download the **.msi** from Releases. Save your work, sign out of Desktop 2 and quit any previous MultiSeat installation before upgrading.
-2. Open **Set up**. Keep your current Windows account or select a local standard account to run your apps. A second account is optional.
-3. Select **Roblox Player** and **Revolution Macro**. Use the download buttons for missing apps, install them separately and select **Check again**. Save your profile.
-4. Enable Desktop 2 if prompted. Open it using your current Windows sign-in. Inside Desktop 2, open **MultiSeat - Bee Swarm** from the desktop or Start menu.
-5. Check **Run as**. Choose **Launch both apps**, verify your Roblox login and press **Start** in Revolution once Bee Swarm loads. Close any idle copy of Revolution on your main desktop first.
+1. Install the **.msi** once and open **Set up**. If you already use 1.11.6 or later with automatic updates, just quit and reopen MultiSeat once the update is ready.
+2. **Choose apps.** MultiSeat checks your current Windows account. Keep the apps you want. **Change account** is optional.
+   - **Get Roblox** downloads the Roblox Windows installer. Confirm before it runs.
+   - **Install** beside Revolution Macro saves a verified copy for this account. It stays closed until you launch it.
+   - Already installed somewhere else? Tick the app and use **Browse** inside Desktop 2.
+3. Click **Save and continue**, then **Open Desktop 2**. Windows may ask to enable the feature. Use your current Windows sign-in for the desktop.
+4. In Desktop 2, double-click **MultiSeat - Bee Swarm**. Check **Run as**. If you chose another Windows account, sign in there and use **Get** for any missing apps.
+5. Choose **Launch both apps**. Check your Roblox login and press **Start** in Revolution once Bee Swarm loads. Close any idle copy of Revolution on your main desktop first.
+
+![Setup with Roblox detected and Revolution ready to install](docs/setup.png)
 
 **Going AFK?** Use **Hide to tray**. Click the tray icon to return. Disconnecting, quitting or signing out can interrupt your game. Signing out of the parent Windows session ends Desktop 2.
 
@@ -58,6 +63,12 @@ Tested for development on Windows 11 Pro x64. Requires Microsoft’s local Remot
 Windows supports [one connected child session per PC](https://learn.microsoft.com/en-us/windows/win32/termserv/child-sessions). All profiles share that desktop. MultiSeat does not create simultaneous extra desktops for each profile.
 
 This is a **beta**. The MSI has no Windows publisher signature. Clean installation, in-place upgrade and live gameplay have not been validated for this build. Keep backups of important work.
+
+## Where the apps come from
+
+MultiSeat only downloads an app when you ask. It checks Windows signatures and matches the expected signing certificates. It also checks the pinned Revolution file hash. Roblox setup can be reused for 24 hours from %LOCALAPPDATA%\MultiSeat\Installers. Revolution goes into its own version folder under %LOCALAPPDATA%\Programs\RevolutionMacro. Existing Revolution files are never overwritten.
+
+If a publisher changes its signing certificate or the download fails, use the [official Roblox download](https://www.roblox.com/download) or [Revolution Windows guide](https://revolutionmacro.com/docs/getting-started/install-windows/), then select **Check again** or **Browse**. The [Revolution build used in 1.11.8](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix5) comes from its publisher. Neither third-party application is included in MultiSeat releases.
 
 ## Updates and privacy
 

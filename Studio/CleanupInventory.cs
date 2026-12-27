@@ -73,7 +73,7 @@ internal static class CleanupInventory {
             string path=value.Trim('"');
             if(!string.Equals(Path.GetExtension(path),".exe",StringComparison.OrdinalIgnoreCase))return null;
             var label=Label(Path.GetFileNameWithoutExtension(path));
-            if(label==null||!Shell.ValidLocal(path,Path.GetFileName(path)))return null;
+            if(label==null||!Shell.ExecutableFile(path,Path.GetFileName(path)))return null;
             return label!="ChatGPT"||ProductMatches(label,FileVersionInfo.GetVersionInfo(path).ProductName)?label:null;
         }catch(Exception){return null;}
     }

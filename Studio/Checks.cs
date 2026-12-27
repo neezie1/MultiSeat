@@ -3,7 +3,7 @@ using System.IO;
 namespace Studio;
 
 static class Checks {
-    internal static int Run(){
+    internal static int Run(bool headless=false){
         var dir=Directory.CreateTempSubdirectory("MultiSeatTests-").FullName;
         var file=Path.Combine(dir,"display.json");
         try{
@@ -104,7 +104,7 @@ static class Checks {
             if(Shell.SetupWidth(1280,1,true)!=1280||Shell.SetupWidth(1280,2,true)!=1920||
                Shell.SetupWidth(1280,3,true)!=1920||Shell.SetupWidth(1280,3,false)!=1280||
                Shell.SetupWidth(1600,3,true)!=1600||Shell.SetupWidth(1920,3,false)!=1920)return 142;
-            foreach(int width in Options.Sizes)
+            if(!headless)foreach(int width in Options.Sizes)
             foreach(bool sharing in new[]{false,true}){
                 using var v=new Viewer(new Options(width,width!=1600),true,shareClipboard:sharing,macroMode:sharing,silent:width!=1600);
                 if(v.ShareClipboard!=sharing)return 42;
@@ -132,7 +132,7 @@ static class Checks {
             if(extra!=0)return extra;
             if(!shell.CheckUpdateLaunches(dir))return 154;
             if(!shell.CheckFlow(dir))return 61;
-            if(!shell.CheckWindows())return 39;
+            if(!headless&&!shell.CheckWindows())return 39;
             shell.Close();
             app.Shutdown();
             return 0;

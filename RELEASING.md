@@ -17,6 +17,13 @@ The installed version remains the bootstrap and Windows feature helper. Preserve
 
 Run --verify-release from the published executable. It verifies the public MSI and compares the signed app payload with the running binary. Run --check to cover incorrect signatures, corrupted app content, oversized output, truncation and version mismatch.
 
+## Release checks for 1.11.8
+
+- Build with warnings as errors. Run --check-headless and --stress for background checks. Use --check separately when testing viewer and window activation.
+- Check the first-run flow with neither, one and both apps. Verify that changing accounts defers detection to the target user. Test the compact layout and dark theme.
+- Verify both publisher downloads in an empty test folder without starting either file. Confirm reuse, integrity checks and Internet zone marking. Keep third-party downloads outside source and release assets.
+- On publisher signing changes, verify the new certificate against an official release before updating AppInstall.cs. For Revolution update the URL version, displayed version and SHA-256 together. Never disable Windows signature verification as a fallback.
+
 ## Release checks for 1.11.7
 
 - Run --check for missing and installed apps, rescan, cancelled edits, saved choices, process identity and eligible windows.

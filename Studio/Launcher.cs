@@ -75,7 +75,7 @@ public partial class Shell {
     void PickFile(int i){
         var picker=new Microsoft.Win32.OpenFileDialog{Filter=files[i]+"|"+files[i],CheckFileExists=true,Title="Choose "+files[i]};
         if(picker.ShowDialog(this)!=true)return;
-        if(!ValidLocal(picker.FileName,files[i])){Alert("Choose the installed "+files[i]+" on a local drive.");return;}
+        if(!ExecutableFile(picker.FileName,files[i])){Alert("Choose the installed "+files[i]+" on a local drive.");return;}
         browsed[i]=picker.FileName;Go(2);
     }
     void AppRow(int i,Availability status){
@@ -127,7 +127,7 @@ public partial class Shell {
         else info.Children.Add(path);
         var controls=new StackPanel{Orientation=Orientation.Horizontal};
         if(status==Availability.Missing){
-            var get=Secondary("Get "+appNames[i],()=>DownloadPage(i));
+            var get=InstallButton(i,"Get "+appNames[i],()=>Go(2));
             get.Margin=new Thickness(0,0,8,0);controls.Children.Add(get);
         }
         if(status is Availability.Ready or Availability.Missing){
@@ -203,6 +203,7 @@ public partial class Shell {
         }
     }
     async void LaunchPair(int mask){
+        if(installJob!=null){Alert("Finish installing before launching.");return;}
         if(!production||!Program.Remote||!Panel.IsEnabled||!remote||mask is <1 or >3||launching)return;
         var reviewed=model;
         var request=launchMask;
@@ -210,8 +211,8 @@ public partial class Shell {
             (request>0||!Different(reviewed.Active.Account))&&SameLaunchProfile(reviewed);
         var selected=chosen.ToArray();
         var indices=Enumerable.Range(0,2).Where(i=>(mask&(1<<i))!=0).ToArray();
-        foreach(int i in indices)if(selected[i]==null||!ValidLocal(selected[i]!,files[i])){
-            Alert("Missing "+files[i]+". Choose the installed file first.");return;
+        foreach(int i in indices)if(selected[i]==null||!ExecutableFile(selected[i]!,files[i])){
+            Alert("Missing or invalid "+files[i]+". Choose the installed file first.");return;
         }
         var generation=scanGeneration;
         launching=true;
@@ -230,7 +231,7 @@ public partial class Shell {
             string cleanupResult="";
             foreach(int i in indices){
                 string file=selected[i]!;
-                if(!Program.Remote||!ValidLocal(file,files[i]))throw new IOException();
+                if(!Program.Remote||!ExecutableFile(file,files[i]))throw new IOException();
                 // Recheck each launch independently without blocking the UI thread.
                 var state=await Task.Run(()=>InspectApp(i,true));
                 if(state==Availability.Background){
@@ -241,11 +242,11 @@ public partial class Shell {
                 if(state==Availability.Open){skipped|=1<<i;continue;}
                 if(state!=Availability.Ready){Alert(state==Availability.Conflict?"Close Revolution on your main desktop and try again.":"Check the open copies of "+appNames[i]+" and the selected account, then try again.");return;}
                 if(!CurrentReview()){Alert("Profile changed. Reopen Launch apps to check the account.");return;}
-                if(!Program.Remote||!ValidLocal(file,files[i]))throw new IOException();
+                if(!Program.Remote||!ExecutableFile(file,files[i]))throw new IOException();
                 if(started==0&&cleanup.Length>0){
                     Alert("Checking selected Desktop 2 apps…");
                     cleanupResult=await CleanForLaunch(cleanup,CurrentReview);
-                    if(!CurrentReview()||!Program.Remote||!ValidLocal(file,files[i]))return;
+                    if(!CurrentReview()||!Program.Remote||!ExecutableFile(file,files[i]))return;
                 }
                 Alert(i==0?"Opening Bee Swarm Simulator…":"Opening Revolution Macro…");
                 var start=new ProcessStartInfo(file){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)!};
