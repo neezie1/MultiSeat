@@ -2,7 +2,13 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
-**[Download MultiSeat for Windows x64](https://github.com/neezie1/MultiSeat/releases/latest)** · [Quick setup](#quick-setup) · [Dark mode preview](docs/dark.png) · [Report an issue](https://github.com/neezie1/MultiSeat/issues)
+**[Download MultiSeat for Windows x64 · MSI](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-beta-x64.msi)** · **[Get the full setup kit · ZIP](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip)**
+
+Choose one download. The **MSI** is the easiest option if you already play Roblox. MultiSeat can fetch either missing app during setup. The **ZIP** includes the same installer, the Roblox bootstrapper, Revolution Macro 0.9d-hotfix5, a setup screenshot and instructions. Extract it first and open **START HERE.txt**. Roblox still needs internet.
+
+[Roblox installer only](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/RobloxPlayerInstaller.exe) · [Revolution Macro only](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/RevolutionMacro.exe) · [Check file hashes](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/Setup-SHA256.txt)
+
+[Quick setup](#quick-setup) · [Latest release](https://github.com/neezie1/MultiSeat/releases/latest) · [Dark mode preview](docs/dark.png) · [Report an issue](https://github.com/neezie1/MultiSeat/issues)
 
 ![MultiSeat overview showing the Pine Tree profile](docs/overview.png)
 
@@ -10,7 +16,7 @@ Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Win
 
 ## Quick setup
 
-1. Install the **.msi** once and open **Set up**. If you already use 1.11.6 or later with automatic updates, just quit and reopen MultiSeat once the update is ready.
+1. If you chose the ZIP, follow [the kit instructions](docs/setup-kit.txt) first. Install the **.msi** once and open **Set up**. If you already use 1.11.6 or later with automatic updates, just quit and reopen MultiSeat once the update is ready.
 2. **Choose apps.** MultiSeat checks your current Windows account. Keep the apps you want. **Change account** is optional.
    - **Get Roblox** downloads the Roblox Windows installer. Confirm before it runs.
    - **Install** beside Revolution Macro saves a verified copy for this account. It stays closed until you launch it.
@@ -68,7 +74,7 @@ This is a **beta**. The MSI has no Windows publisher signature. Clean installati
 
 MultiSeat only downloads an app when you ask. It checks Windows signatures and matches the expected signing certificates. It also checks the pinned Revolution file hash. Roblox setup can be reused for 24 hours from %LOCALAPPDATA%\MultiSeat\Installers. Revolution goes into its own version folder under %LOCALAPPDATA%\Programs\RevolutionMacro. Existing Revolution files are never overwritten.
 
-If a publisher changes its signing certificate or the download fails, use the [official Roblox download](https://www.roblox.com/download) or [Revolution Windows guide](https://revolutionmacro.com/docs/getting-started/install-windows/), then select **Check again** or **Browse**. The [Revolution build used in 1.11.8](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix5) comes from its publisher. Neither third-party application is included in MultiSeat releases.
+If a publisher changes its signing certificate or the download fails, use the [official Roblox download](https://www.roblox.com/download) or [Revolution Windows guide](https://revolutionmacro.com/docs/getting-started/install-windows/), then select **Check again** or **Browse**. The [Revolution build used in 1.11.8](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix5) comes from its publisher. The optional [setup kit](docs/setup-kit.txt) includes original, signed copies of the Roblox bootstrapper and Revolution executable. The MSI and automatic update only contain MultiSeat.
 
 ## Updates and privacy
 
@@ -90,4 +96,4 @@ Use Windows, PowerShell 7 and the .NET 10 SDK. Run **./Studio/Build.ps1** as a s
 
 The interface uses [Lucide](https://lucide.dev/) icons under the [included licenses](Studio/Lucide-LICENSE.txt). The navigation and grouping draw on [PowerToys](https://github.com/microsoft/PowerToys/tree/main/src/settings-ui), [WinUI Gallery](https://github.com/microsoft/WinUI-Gallery) and [Linear’s design notes](https://linear.app/now/how-we-redesigned-the-linear-ui).
 
-MultiSeat is an independent project. Roblox, Bee Swarm Simulator and Revolution Macro are separate products and are not bundled. Follow the rules of the services you use.
+MultiSeat is an independent project. Roblox, Bee Swarm Simulator and Revolution Macro are separate products. The terms of their respective publishers apply. Follow the rules of the services you use.

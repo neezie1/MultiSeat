@@ -1,0 +1,59 @@
+MULTISEAT 1.11.8    /    WINDOWS x64    /    BEE SWARM SIMULATOR
+
+Start here
+----------
+Right-click the ZIP and choose Extract All. Keep these files together
+in a folder you can write to. You still need internet to play Roblox.
+
+1. Install MultiSeat
+   Run MultiSeat-1.11.8-beta-x64.msi once. If you already have a recent
+   MultiSeat, use the updater in Settings instead. The MSI is unsigned.
+   Check the file hashes against the GitHub release if you are unsure.
+
+2. Get your apps ready
+   Skip any app you already have.
+
+   Roblox Player
+   Run RobloxPlayerInstaller.exe and finish the Windows setup.
+   This is the Roblox bootstrapper. It downloads the current player.
+
+   Revolution Macro
+   Copy the RevolutionMacro folder from this kit to your Windows account's
+   Programs folder. Open File Explorer, paste the following into the address
+   bar and press Enter.
+
+       %LOCALAPPDATA%\Programs
+
+   If that folder is missing, create Programs inside %LOCALAPPDATA%.
+   If RevolutionMacro is already there, keep your existing folder and
+   settings. No need to run the macro on the main desktop.
+   MultiSeat looks for this file after you copy the folder.
+
+       %LOCALAPPDATA%\Programs\RevolutionMacro\v0.9d-hotfix5\RevolutionMacro.exe
+
+3. Open Desktop 2
+   Open MultiSeat > Set up. Keep the current Windows account for the
+   simplest setup. Click Check again, tick both apps and Save and continue.
+   Enable Desktop 2 if needed. Sign in with your current Windows account.
+
+4. Start Bee Swarm
+   Inside Desktop 2, double-click MultiSeat - Bee Swarm. Check Run as
+   and choose Launch both apps. Confirm your Roblox login. Press Start
+   in Revolution after Bee Swarm loads. Hide to tray keeps the viewer
+   connected. Signing out closes your session.
+
+If an app is missing
+--------------------
+Use Browse in the Desktop 2 launcher to select the installed executable.
+Choose RobloxPlayerBeta.exe for Roblox, not the installer. For Revolution,
+choose RevolutionMacro.exe inside the version folder. If using a different
+Windows user, use Get inside that user's launcher.
+
+Publisher downloads
+-------------------
+Roblox Corporation    https://www.roblox.com/download
+Revolution Software   https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix5
+MultiSeat and checks  https://github.com/neezie1/MultiSeat/releases/tag/v1.11.8
+
+The included third-party files are unmodified. Their own terms apply.
+Do not share the kit again after adding private game data or settings.
