@@ -70,14 +70,17 @@ public partial class Shell {
     int scanGeneration;
     Task? discovery;
     // Capture inputs on the UI thread. A late disk scan must not redraw a different page.
-    async Task Discover(int mask,string?[] choices,Action<string?[]> ready,Action<string?[]>? inspect=null){
+    async Task Discover(int mask,string?[] choices,Action<string?[]> ready,Action<string?[]>? inspect=null,string?[]? remembered=null){
         int version=++scanGeneration;
         string root=testApps??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var shared=SharedInstalls();
         await Task.Run(()=>{
             for(int i=0;i<2;i++){
                 if((mask&(1<<i))==0)continue;
-                if(choices[i]==null||!ExecutableFile(choices[i]!,files[i]))choices[i]=LocateApp(root,i,shared);
+                var saved=ReadLocation(i);
+                if(remembered!=null)remembered[i]=saved;
+                if(choices[i]!=null&&ExecutableFile(choices[i]!,files[i]))continue;
+                choices[i]=saved!=null&&ExecutableFile(saved,files[i])?saved:LocateApp(root,i,shared);
             }
             inspect?.Invoke(choices);
         }).ConfigureAwait(false);
@@ -256,7 +259,14 @@ public partial class Shell {
                     Margin=new Thickness(4,6,0,6),Padding=new Thickness(8,0,0,0)};
                 fullHd.Checked+=(_,_)=>{preferFullHD=true;UpdateSummary();};
                 fullHd.Unchecked+=(_,_)=>{preferFullHD=false;UpdateSummary();};
-                void ShowResolutionChoice(){fullHd.Visibility=draft.Width==1280&&(apps&2)!=0?Visibility.Visible:Visibility.Collapsed;UpdateSummary();}
+                void ShowResolutionChoice(){
+                    fullHd.Visibility=draft.Width==1280&&(apps&2)!=0?Visibility.Visible:Visibility.Collapsed;
+                    if(save!=null){
+                        save.IsEnabled=apps!=0&&(separate||scanned);
+                        save.ToolTip=apps==0?"Choose at least one app above.":null;
+                    }
+                    UpdateSummary();
+                }
                 for(int j=0;j<2;j++){
                     int i=j;
                     var flag=flags[i]=new CheckBox{Content=appNames[i],FontSize=16,FontWeight=FontWeights.SemiBold,IsChecked=(apps&(1<<i))!=0,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(9,0,0,0)};
@@ -274,7 +284,7 @@ public partial class Shell {
                 ShowResolutionChoice();
                 Panel.Children.Add(fullHd);
                 void Rescan(){
-                    save.IsEnabled=false;
+                    scanned=false;save.IsEnabled=false;
                     foreach(var status in found){status.Text="Checking…";status.ToolTip=null;}
                     kit.IsEnabled=false;
                     check.IsEnabled=false;check.Content="Checking…";
@@ -323,7 +333,7 @@ public partial class Shell {
                 },true));
                 kit.Click+=(_,_)=>UseSetupZip(kit,3&~(detected|(staged?1:0)),Rescan);
                 check.Click+=(_,_)=>{if(installJob==null)Rescan();else Alert("The app will be checked after installation.");};
-                if(!separate)Rescan();
+                if(!separate)Rescan();else ShowResolutionChoice();
                 return;
             }
             Heading("Open your second desktop","Use your current Windows sign-in for Desktop 2. Your apps open inside it.");

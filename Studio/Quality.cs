@@ -160,6 +160,15 @@ public partial class Shell{
             if(!ScheduleUpdates().IsCompletedSuccessfully||requests!=4)return false;
             ShowUpdates();
             if(settingsPage!=3||updateDisplay==null)return false;
+            var pending=new System.Threading.Tasks.TaskCompletionSource<Release>();
+            testFeed=token=>{token.Register(()=>pending.TrySetCanceled(token));return pending.Task;};
+            var checking=CheckForUpdate();
+            if(!fetching||checking.IsCompleted||updateJob==null)return false;
+            CancelUpdate();
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            while(!checking.IsCompleted&&clock.ElapsedMilliseconds<3000)
+                Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if(!checking.IsCompletedSuccessfully||fetching||updateJob!=null||!updateStatus.StartsWith("Cancelled"))return false;
             testFeed=_=>throw new System.Net.Http.HttpRequestException();
             OpenFromShortcut(()=>opens++);
             if(opens!=4||fetching||!updateStatus.Contains("unavailable"))return false;
@@ -419,9 +428,9 @@ public partial class Shell{
             boxes[1].IsChecked=true;boxes[2].IsChecked=true;
             if(!PreviewSays("1920 × 1080")||!PreviewSays("Revolution"))return false;
             boxes[2].IsChecked=false;boxes[1].IsChecked=false;
-            Click("Save and continue");
-            if(Notice.Visibility!=Visibility.Visible||File.Exists(Profiles.FileName(dir)))return false;
+            if(ButtonFor("Save and continue").IsEnabled||File.Exists(Profiles.FileName(dir)))return false;
             boxes[0].IsChecked=true;
+            if(!ButtonFor("Save and continue").IsEnabled)return false;
             Click("Change account");Click("Continue");FinishScan();
             boxes=Children(Panel).OfType<CheckBox>().ToList();
             if(boxes[2].IsChecked!=false||boxes[2].Visibility!=Visibility.Collapsed)return false;
@@ -453,7 +462,10 @@ public partial class Shell{
             try{
                 File.WriteAllText(cached,"placeholder");
                 Click("Check again");
-                if(!ButtonFor("Run installer").IsEnabled||!ButtonFor("Use setup ZIP").IsEnabled)return false;
+                if(!ButtonFor("Get Roblox Player").IsEnabled||!ButtonFor("Use setup ZIP").IsEnabled)return false;
+                File.Delete(cached);Quality.SampleImage(cached);
+                Click("Check again");
+                if(!ButtonFor("Get Roblox Player").IsEnabled)return false;
                 File.SetLastWriteTimeUtc(cached,DateTime.UtcNow.AddHours(-26));
                 Click("Check again");
                 if(!ButtonFor("Get Roblox Player").IsEnabled)return false;
@@ -468,6 +480,8 @@ public partial class Shell{
                 Quality.SampleImage(testFile);
                 Click("Check again");
                 if(!ButtonFor("Launch Revolution").IsEnabled||!ButtonFor("Get Roblox Player").IsEnabled)return false;
+                if(Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Close this launcher once both apps open"))return false;
+                if(ExpectBoth(1,0)||ExpectBoth(2,0)||ExpectBoth(0,3)||!ExpectBoth(1,2)||!ExpectBoth(2,1)||!ExpectBoth(3,0))return false;
                 var versions=Path.Combine(dir,"Roblox","Versions");
                 var game=Path.Combine(versions,"RobloxPlayerBeta.exe");
                 Directory.CreateDirectory(versions);
@@ -508,10 +522,20 @@ public partial class Shell{
                 browsed[1]=portable;
                 Click("Check again");
                 if(!ButtonFor("Launch Revolution").IsEnabled||chosen[1]!=portable)return false;
+                Click("Remember location");FinishScan();
+                if(browsed[1]!=null||ReadLocation(1)!=portable||ReadLocation(0)!=null||chosen[1]!=portable)return false;
+                Go(0);OpenLaunchReview(2);FinishScan();
+                if(!HasLaunch()||chosen[1]!=portable)return false;
                 File.Delete(portable);
                 Click("Check again");
                 if(HasLaunch())return false;
-            }finally{browsed[1]=null;File.Delete(portable);}
+                Click("Forget location");FinishScan();
+                if(ReadLocation(1)!=null||File.Exists(LocationFile(1)))return false;
+                File.WriteAllText(LocationFile(1),new string('a',8193));
+                if(ReadLocation(1)!=null)return false;
+                File.WriteAllText(LocationFile(1),Path.Combine(dir,"RobloxPlayerBeta.exe"));
+                if(ReadLocation(1)!=null)return false;
+            }finally{browsed[1]=null;File.Delete(portable);File.Delete(LocationFile(1));}
             model=Profiles.Default(new());launchMask=3;Go(2);FinishScan();
             if(Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Use my saved profile instead"))return false;
             model=model.Update(0,Current with{Account="MissingSeatTest"});

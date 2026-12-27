@@ -15,7 +15,15 @@ public partial class Shell {
     Release? update;
     bool fetching;
     string? ready;
-    CancellationTokenSource? automaticDownload;
+    CancellationTokenSource? updateJob;
+    bool automaticJob,stopRequested;
+    void CancelUpdate(){
+        if(updateJob==null||stopRequested)return;
+        stopRequested=true;
+        updateStatus="Cancelling…";
+        UpdateControls();
+        updateJob.Cancel();
+    }
     string updateStatus="Check GitHub for a newer version.";
     Button? updateLink;
     Action? updateDisplay;
@@ -52,10 +60,11 @@ public partial class Shell {
         if(fetching||quitting||shutdown||updateLifetime.IsCancellationRequested)return;
         if(!production&&testFeed==null)return;
         if(automatic&&File.Exists(OptOutPath))return;
-        fetching=true;updateStatus="Checking GitHub…";UpdateControls();
+        fetching=true;automaticJob=automatic;stopRequested=false;
+        updateStatus="Checking GitHub…";
         try{
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
-            if(automatic)automaticDownload=timeout;
+            updateJob=timeout;UpdateControls();
             timeout.CancelAfter(TimeSpan.FromSeconds(18));
             var latest=production?await Release.Latest(timeout.Token):await testFeed!(timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
@@ -68,26 +77,33 @@ public partial class Shell {
             }else if(!production||!AppUpdates.Managed){
                 updateStatus="Version "+latest.Version+" available. Install MultiSeat from GitHub to enable automatic updates.";
             }else{
-                if(ready!=latest.Version){
-                    ready=null;
-                    updateStatus="Downloading and verifying "+latest.Version+"…";UpdateControls();
-                    timeout.CancelAfter(TimeSpan.FromMinutes(8));
-                    await Task.Run(()=>AppUpdates.Stage(latest,timeout.Token),timeout.Token);
-                    ready=latest.Version;
-                }
+                // Recheck the on-disk package even if a previous check succeeded.
+                // Stage verifies a cache hit before deciding whether to download.
+                ready=null;
+                updateStatus="Preparing "+latest.Version+"…";UpdateControls();
+                timeout.CancelAfter(TimeSpan.FromMinutes(8));
+                var progress=new Progress<long>(n=>{
+                    if(updateJob!=timeout||stopRequested||quitting||shutdown)return;
+                    updateStatus=$"Downloading {latest.Version}   ·   {n/1048576} MB received";
+                    UpdateControls();
+                });
+                await Task.Run(()=>AppUpdates.Stage(latest,timeout.Token,progress),timeout.Token);
+                ready=latest.Version;
                 updateStatus=ready+" ready. Applies next time MultiSeat starts.";
             }
         }catch(Exception e){
-            updateStatus=e is OperationCanceledException&&automatic&&File.Exists(OptOutPath)?"Automatic updates off.":
+            updateStatus=stopRequested&&automatic&&File.Exists(OptOutPath)?"Automatic updates off.":
+                stopRequested?"Cancelled. Check again when you’re ready.":
+                e is InvalidDataException?"Couldn’t verify the update. Kept the current version.":
                 e is HttpRequestException or OperationCanceledException?"GitHub is unavailable. Try again later.":
                 e is IOException or UnauthorizedAccessException?"Couldn’t save the update. Check free space and retry.":
                 "Update verification failed. Kept the current version.";
-        }finally{automaticDownload=null;fetching=false;UpdateControls();}
+        }finally{updateJob=null;fetching=false;stopRequested=false;UpdateControls();}
     }
     static bool CanRestart(bool working,int child,bool busy)=>!working&&child<=0&&!busy;
     void RestartUpdated(){
         if(!production||remote||ready==null||fetching||shutdown||quitting)return;
-        if(!CanRestart(opening||changing||authenticating||signingOut||disconnecting,Program.Child,Program.Busy())){
+        if(!CanRestart(opening||changing||authenticating||signingOut||disconnecting||editing||launching||installJob!=null,Program.Child,Program.Busy())){
             Alert("Desktop 2 is busy. The update will wait until you quit and reopen MultiSeat.");return;
         }
         Program.RestartRequested=true;
@@ -95,7 +111,7 @@ public partial class Shell {
     }
     void UpdatesPage(){
         Copy("MultiSeat "+Release.Current+" beta",true);
-        var check=Secondary("Check now",()=>_=CheckForUpdate());
+        var check=Secondary("Check now",()=>{if(fetching)CancelUpdate();else _=CheckForUpdate();});
         var save=ActionButton("Restart MultiSeat",RestartUpdated,true);
         save.Margin=new Thickness(9,0,0,0);
         var buttons=new WrapPanel();buttons.Children.Add(check);buttons.Children.Add(save);
@@ -110,7 +126,7 @@ public partial class Shell {
                 if(auto.IsChecked==true){File.Delete(OptOutPath);_=CheckForUpdate(automatic:true);}
                 else{
                     if(!File.Exists(OptOutPath)){using var marker=new FileStream(OptOutPath,FileMode.CreateNew,FileAccess.Write);}
-                    automaticDownload?.Cancel();
+                    if(automaticJob)CancelUpdate();
                 }
             }catch{auto.IsChecked=!File.Exists(OptOutPath);Alert("Could not save your update preference.");}
         };
@@ -118,7 +134,9 @@ public partial class Shell {
         Row("\uE8A7","Release notes","See what changed and download previous builds.",ActionButton("Open GitHub",()=>Link(Release.Repository)));
         updateDisplay=()=>{
             status.Text=updateStatus;
-            check.IsEnabled=save.IsEnabled=!fetching;
+            check.Content=fetching?"Cancel":"Check now";
+            check.IsEnabled=!stopRequested;
+            save.IsEnabled=!fetching;
             save.Visibility=!remote&&ready!=null?Visibility.Visible:Visibility.Collapsed;
         };
         UpdateControls();

@@ -36,8 +36,8 @@ internal sealed record Release(string Version,long Size,string Sha256,string Sig
     internal static bool Allowed(Uri uri)=>uri.IsAbsoluteUri&&uri.Scheme=="https"&&uri.IsDefaultPort&&uri.UserInfo==""&&
         (uri.Host=="release-assets.githubusercontent.com"||
          uri.Host=="github.com"&&uri.AbsolutePath.StartsWith("/neezie1/MultiSeat/releases/",StringComparison.OrdinalIgnoreCase));
-    internal static Task Fetch(string address,Stream destination,long limit,CancellationToken token)=>
-        FetchChecked(address,destination,limit,token,Allowed);
+    internal static Task Fetch(string address,Stream destination,long limit,CancellationToken token,IProgress<long>? progress=null)=>
+        FetchChecked(address,destination,limit,token,Allowed,progress);
     internal static async Task FetchChecked(string address,Stream destination,long limit,CancellationToken token,
         Func<Uri,bool> allowed,IProgress<long>? bytes=null){
         long received=0,last=0;

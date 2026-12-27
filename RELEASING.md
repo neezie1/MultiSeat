@@ -6,8 +6,15 @@ Use PowerShell 7 on Windows. The official feed is the latest published GitHub re
 2. Run ./Studio/Build.ps1. Check both self-tests, inspect the MSI payload and verify the shortcuts. Keep unrelated executables, profiles and personal data out of the repository.
 3. Copy the finished MSI into a separate release directory as MultiSeat-X.Y.Z-beta-x64.msi. Place the identical published MultiSeat.exe under Portable/ beside the MSI. Finalise all changes to the installer before signing the manifest.
 4. From the maintainer account run ./New-ReleaseManifest.ps1 -Installer <path-to-msi>. It reads the existing Windows CNG signing key and writes MultiSeat.json and MultiSeat-X.Y.Z.update beside the MSI. Only the public key belongs in this repository. The manifest signature is separate from Windows Authenticode signing.
-5. Push the reviewed source. Create a GitHub draft release targeting the exact commit with the tag vX.Y.Z. Upload the MSI, MultiSeat.json and MultiSeat-X.Y.Z.update before publishing. Compare uploaded file digests against the local files. Publish the draft as Latest. GitHub prereleases are excluded from the latest download route.
-6. Run the published MultiSeat.exe --verify-release and check the process exit code. Zero confirms the app downloaded and verified its public release without executing the installer.
+5. Before uploading, run the offline validation below with both the previous public client and the new client. Use trusted builds only.
+6. Push the reviewed source. Create a GitHub draft release targeting the exact commit with the tag vX.Y.Z. Upload the MSI, MultiSeat.json and MultiSeat-X.Y.Z.update before publishing. Compare uploaded file digests against the local files. Publish the draft as Latest. GitHub prereleases are excluded from the latest download route.
+7. Run the published MultiSeat.exe --verify-release and check the process exit code. Zero confirms the app downloaded and verified its public release without executing the installer.
+
+Run from the repository root. Use the unpackaged client DLL for each version. The release folder must also contain the matching Portable/MultiSeat.exe. This check uses each client’s own public key, verifies the MSI, unpacks the signed app into a temporary file and checks that it matches the published executable.
+
+~~~powershell
+dotnet run --project tests/SetupChecks -c Release -- <built-client-dll> --release <release-folder>
+~~~
 
 Keep a secure, encrypted backup of the signing key outside Git. Changing the public key prevents older clients from accepting new manifests unless a transition build was distributed first. Forks must replace both the repository address and the verification key, and use their own installer identity.
 

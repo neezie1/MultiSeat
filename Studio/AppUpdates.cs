@@ -76,9 +76,9 @@ internal static class AppUpdates {
     }
     static FileStream Scratch(string directory)=>new(Path.Combine(directory,Path.GetRandomFileName()),
         FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.DeleteOnClose);
-    static async Task Fetch(string version,Stream package,CancellationToken token){
+    static async Task Fetch(string version,Stream package,CancellationToken token,IProgress<long>? progress=null){
         await Release.Fetch($"{Release.Repository}/download/v{version}/MultiSeat-{version}.update",
-            package,210000000,token).ConfigureAwait(false);
+            package,210000000,token,progress).ConfigureAwait(false);
         package.Position=0;
     }
     // No archive paths. The signed length caps expansion even for a hostile download.
@@ -110,7 +110,7 @@ internal static class AppUpdates {
         using var self=File.OpenRead(Environment.ProcessPath!);
         await Release.Parse(header,domain:Domain).Verify(self,token);
     }
-    internal static async Task Stage(Release release,CancellationToken token){
+    internal static async Task Stage(Release release,CancellationToken token,IProgress<long>? progress=null){
         if(!Managed||Program.Admin||Program.Remote||!release.Newer)throw new InvalidOperationException();
         Prepare(Parent);Prepare(Root);
         using var gate=new FileStream(Path.Combine(Root,"staging.lock"),FileMode.CreateNew,FileAccess.Write,
@@ -127,7 +127,7 @@ internal static class AppUpdates {
             }
         }
         using var package=Scratch(Root);
-        await Fetch(release.Version,package,token).ConfigureAwait(false);
+        await Fetch(release.Version,package,token,progress).ConfigureAwait(false);
         var folder=Folder(release.Version);
         Prepare(folder);
         string? temp=null,marker=null;

@@ -369,7 +369,7 @@ public partial class Shell:Window {
         Row("\uE838","Local data","Profiles and window preferences are saved under %LOCALAPPDATA%\\MultiSeat\\Studio.",reset);
     }
     void ResetLocalPreferences(){
-            if(MessageBox.Show(this,"Remove all saved sign-ins, profiles, window and display preferences for this Windows user? Apps and accounts will stay in place.","Reset data",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(MessageBox.Show(this,"Remove all saved sign-ins, profiles, app locations, window and display preferences for this Windows user? Apps and accounts will stay in place.","Reset data",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             try{
                 if(Directory.Exists(dataFolder)){
                     if(File.GetAttributes(dataFolder).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
@@ -378,6 +378,7 @@ public partial class Shell:Window {
                     ResetTheme();
                     File.Delete(OptOutPath);
                     File.Delete(CleanupFile);
+                    File.Delete(LocationFile(0));File.Delete(LocationFile(1));Array.Clear(browsed);
                     File.Delete(WindowPreferences.PathFor(dataFolder));
                     File.Delete(Profiles.FileName(dataFolder));File.Delete(Path.Combine(dataFolder,"display.json"));
                 }

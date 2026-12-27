@@ -1,6 +1,6 @@
 # Testing the setup kit importer
 
-The 1.11.10 preview accepts the original [1.11.8 Windows Setup Kit](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip). Save it to a local fixed drive. An extracted folder, a repacked ZIP or a GitHub source archive will fail verification.
+MultiSeat 1.11.14 accepts the original [1.11.8 Windows Setup Kit](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip). Save it to a local fixed drive. An extracted folder, a repacked ZIP or a GitHub source archive will fail verification.
 
 ## What changes on the PC
 

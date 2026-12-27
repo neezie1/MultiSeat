@@ -99,8 +99,9 @@ internal static partial class AppInstall {
         try{
             var file=Path.Combine(local,"MultiSeat","Installers",Name(0));
             return Shell.ValidLocal(file,Name(0))&&File.GetLastWriteTimeUtc(file)>DateTime.UtcNow.AddDays(-1)
-                &&new FileInfo(file).Length is >0 and <=50000000;
-        }catch(Exception e) when(e is IOException or UnauthorizedAccessException){return false;}
+                &&new FileInfo(file).Length is >=512 and <=50000000&&Shell.ExecutableFile(file,Name(0))
+                &&FileVersionInfo.GetVersionInfo(file).ProductName=="Roblox Bootstrapper";
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or ArgumentException){return false;}
     }
     internal static Task<string> Prepare(int index,string local,IProgress<long>? progress,CancellationToken token)=>
         PrepareCore(index,local,progress,token,null);

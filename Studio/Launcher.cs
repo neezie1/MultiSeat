@@ -62,16 +62,61 @@ public partial class Shell {
         pending.Margin=new Thickness(0,14,0,0);
         Panel.Children.Add(pending);
         var status=new Availability[2];
+        var remembered=new string?[2];
         bool staged=false;
         discovery=Discover(mask,browsed.ToArray(),results=>{
             Panel.Children.Remove(pending);
             Array.Copy(results,chosen,2);
-            LauncherFiles(mask,status,staged);
+            LauncherFiles(mask,status,staged,remembered);
         },choices=>{
             staged=(mask&1)!=0&&choices[0]==null&&HasSavedSetup();
             for(int i=0;i<2;i++)if((mask&(1<<i))!=0)
                 status[i]=production?InspectApp(i,choices[i]!=null):Assess(AppState.Missing,choices[i]!=null,false);
-        });
+        },remembered);
+    }
+    // Only the active Windows user can opt in. No paths travel with a profile.
+    string LocationFile(int i)=>Path.Combine(dataFolder,i==0?"roblox-location.txt":"revolution-location.txt");
+    string? ReadLocation(int i){
+        try{
+            var file=LocationFile(i);
+            if(!ValidLocal(file,Path.GetFileName(file)))return null;
+            using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+            if(stream.Length is <1 or >8192)return null;
+            using var reader=new StreamReader(stream);
+            string path=reader.ReadToEnd();
+            return path.IndexOfAny(['\r','\n','\0'])<0&&FixedPath(path)&&
+                Path.GetFileName(path).Equals(files[i],StringComparison.OrdinalIgnoreCase)?path:null;
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException){return null;}
+    }
+    void SetLocation(int i,string? path){
+        if(installJob!=null||launching){Alert("Wait for the current task to finish.");return;}
+        try{
+            if(path!=null&&(!ExecutableFile(path,files[i])||System.Text.Encoding.UTF8.GetByteCount(path)>8192)){
+                Alert("Choose an installed copy of "+files[i]+" on this PC.");return;
+            }
+            Directory.CreateDirectory(dataFolder);
+            if(!ValidLocalFolder(dataFolder))throw new IOException();
+            string file=LocationFile(i);
+            using(var guard=WindowPreferences.Lock(dataFolder)){
+                if(path==null)File.Delete(file);
+                else{
+                    string temp=Path.Combine(dataFolder,Path.GetRandomFileName());
+                    bool created=false;
+                    try{
+                        using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                            created=true;
+                            stream.Write(System.Text.Encoding.UTF8.GetBytes(path));
+                        }
+                        File.Move(temp,file,true);
+                        created=false;
+                    }finally{if(created)File.Delete(temp);}
+                }
+            }
+            browsed[i]=null;
+            Go(2);
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException){
+            Alert("Couldn’t change the saved location. Check access to AppData.");
+        }
     }
     void PickFile(int i){
         var picker=new Microsoft.Win32.OpenFileDialog{Filter=files[i]+"|"+files[i],CheckFileExists=true,Title="Choose "+files[i]};
@@ -79,7 +124,7 @@ public partial class Shell {
         if(!ExecutableFile(picker.FileName,files[i])){Alert("Choose the installed "+files[i]+" on a local drive.");return;}
         browsed[i]=picker.FileName;Go(2);
     }
-    void AppRow(int i,Availability status,bool staged){
+    void AppRow(int i,Availability status,bool staged,string? saved){
         var (label,ink,background)=status switch{
             Availability.Ready=>("Ready","056243","DFF6ED"),
             Availability.Open=>("Window open","164DB8","E1ECFF"),
@@ -127,6 +172,17 @@ public partial class Shell {
             info.Children.Add(fileRow);
         }
         else info.Children.Add(path);
+        bool remember=status==Availability.Ready&&string.Equals(detail,browsed[i],StringComparison.OrdinalIgnoreCase)
+            &&!string.Equals(detail,saved,StringComparison.OrdinalIgnoreCase);
+        if(remember||saved!=null){
+            var location=Secondary(remember?"Remember location":"Forget location",()=>SetLocation(i,remember?detail:null));
+            location.HorizontalAlignment=HorizontalAlignment.Left;
+            location.Padding=new Thickness(9,3,9,3);location.MinHeight=29;location.FontSize=12;
+            location.Margin=new Thickness(0,5,0,0);
+            location.ToolTip=remember?"Use this file for "+Environment.UserName+" on future launches.":"Return to automatic detection. Saved file: "+saved;
+            AutomationProperties.SetName(location,location.Content+" for "+appNames[i]);
+            info.Children.Add(location);
+        }
         var controls=new StackPanel{Orientation=Orientation.Horizontal};
         if(status==Availability.Missing){
             var get=InstallButton(i,i==0&&staged?"Run installer":"Get "+appNames[i],()=>Go(2));
@@ -148,7 +204,7 @@ public partial class Shell {
         Panel.Children.Add(new Border{Child=row,Background=Graphic.Ink("F6F8FC"),CornerRadius=new CornerRadius(12),
             Padding=new Thickness(16,15,16,15),Margin=new Thickness(0,0,0,10)});
     }
-    void LauncherFiles(int mask,Availability[] status,bool staged){
+    void LauncherFiles(int mask,Availability[] status,bool staged,string?[] remembered){
         var active=Enumerable.Range(0,2).Where(i=>(mask&(1<<i))!=0).ToArray();
         int ready=active.Where(i=>status[i]==Availability.Ready).Sum(i=>1<<i);
         var subtitle=Label(active.All(i=>status[i]==Availability.Open)?"Open on Desktop 2":
@@ -162,12 +218,14 @@ public partial class Shell {
             kit.Click+=(_,_)=>UseSetupZip(kit,missing,()=>Go(2));
             Panel.Children.Add(Pair(subtitle,kit));
         }else Panel.Children.Add(subtitle);
-        foreach(int i in active)AppRow(i,status[i],staged);
+        foreach(int i in active)AppRow(i,status[i],staged,remembered[i]);
         if((mask&2)!=0&&(ready!=0||status[1]==Availability.Open)){
-            var tip=Label("After Bee Swarm loads, click Start in Revolution. Use Hide to tray to keep it connected.");
+            var tip=Label(status[0]==Availability.Missing&&(mask&1)!=0?
+                "Get Roblox before starting the macro.":"Once Bee Swarm loads, press Start in Revolution. Hide to tray keeps the viewer connected.");
             tip.Margin=new Thickness(0,8,0,10);Panel.Children.Add(tip);
         }
-        if(mask==3&&ready!=0){
+        int opened=active.Where(i=>status[i]==Availability.Open).Sum(i=>1<<i);
+        if(ExpectBoth(ready,opened)){
             var exit=new CheckBox{Content="Close this launcher once both apps open",IsChecked=windowOptions.CloseLauncher,
                 Margin=new Thickness(0,2,0,8),ToolTip="Only the launcher closes. The viewer and both apps stay open."};
             exit.Click+=(_,_)=>{
@@ -181,7 +239,7 @@ public partial class Shell {
             Panel.Children.Add(ActionButton("Use my saved profile instead",()=>{launchMask=0;Go(2);}));
         var buttons=new StackPanel{Orientation=Orientation.Horizontal};
         void Add(string caption,int which,bool primary){
-            var button=ActionButton(caption,()=>LaunchPair(which),primary);
+            var button=ActionButton(caption,()=>LaunchPair(which,opened),primary);
             button.Margin=new Thickness(8,0,0,0);buttons.Children.Add(button);
         }
         if(ready==3){Add("Roblox only",1,false);Add("Revolution only",2,false);}
@@ -231,7 +289,9 @@ public partial class Shell {
         }
         return false;
     }
-    async void LaunchPair(int mask){
+    // A deliberate single-app launch must not poll for a second window that was never requested.
+    internal static bool ExpectBoth(int requested,int opened)=>requested is >=1 and <=3&&(requested|opened)==3;
+    async void LaunchPair(int mask,int opened){
         if(installJob!=null){Alert("Finish installing before launching.");return;}
         if(!production||!Program.Remote||!Panel.IsEnabled||!remote||mask is <1 or >3||launching)return;
         var reviewed=model;
@@ -310,7 +370,7 @@ public partial class Shell {
             if(!CurrentReview())return;
             Go(2);
             Alert(feedback.Trim()+cleanupResult);
-            if(started!=0&&windowOptions.CloseLauncher&&(request==0?Current.Apps:request)==3)
+            if(started!=0&&windowOptions.CloseLauncher&&ExpectBoth(mask,opened))
                 _=FinishLauncher(scanGeneration,reviewed);
         }catch{Alert("Launch interrupted. Check file locations and permissions.");}
         finally{launching=false;Root.IsEnabled=CommandBar.IsEnabled=Panel.IsEnabled=Menu.IsEnabled=Actions.IsEnabled=true;}

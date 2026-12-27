@@ -1,4 +1,4 @@
-MultiSeat 1.11.13 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.14 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -15,7 +15,9 @@ Start here
 4. In Desktop 2, double-click MultiSeat - Bee Swarm. If you chose another
    Windows user, sign in as that user in the launcher. Use Get, Browse
    or Use setup ZIP for apps missing from that account. The ZIP must
-   be readable by that user.
+   be readable by that user. After Browse, choose Remember location to
+   reuse a file on this Windows account. Forget location restores automatic
+   detection without deleting the app. Use it if Roblox changes folders.
 5. Choose Launch both apps. Check your Roblox login. Once Bee Swarm
    loads, press Start in Revolution. Close any idle copy on Desktop 1 first.
    When launching both, MultiSeat waits for a visible Roblox window.
@@ -73,7 +75,7 @@ Roblox and Revolution are separate downloads. Follow their service rules.
 The local session shares files and settings with the parent Windows
 user. Clipboard sharing starts off. When enabled, apps on both desktops
 can read copied data even when hidden. Avoid copying secrets.
-Profiles and theme preferences stay in %LOCALAPPDATA%\MultiSeat\Studio.
+Profiles, remembered app paths and theme preferences stay in %LOCALAPPDATA%\MultiSeat\Studio.
 Optional launcher passwords use Windows DPAPI for the signed-in user.
 Anyone with access to an unlocked session can reuse a saved sign-in.
 Do not share your AppData folder. Share only the installer.
@@ -122,6 +124,8 @@ MultiSeat checks github.com/neezie1/MultiSeat each time you launch it or
 reopen it from the tray. The main dashboard also checks every 12 hours.
 You can turn this off in Settings > Updates. GitHub
 sees your IP address and app version. No profiles or passwords are sent.
+Settings > Updates shows download progress. Cancel stops this check or
+transfer. Check now retries it. Restart only when Desktop 2 is idle.
 Starting with 1.11.6, the installed dashboard downloads signed app updates
 into %LOCALAPPDATA%\MultiSeat\Updates. Each Windows user has their own cache.
 Updates take effect on the next full start. Hiding to tray keeps your game

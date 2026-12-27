@@ -2,19 +2,11 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
-**[Try 1.11.13 for Windows x64](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.13-preview.1)** · Optional preview
+**[Download MultiSeat 1.11.14 for Windows x64 · MSI](https://github.com/neezie1/MultiSeat/releases/download/v1.11.14/MultiSeat-1.11.14-beta-x64.msi)**
 
-**New in this preview** · Search apps by name or folder path. Press Esc to clear the search. The picker reuses its rows as you type, keeps your selections across filters and stops pending scan work when you leave.
+Install the MSI once. Open **Set up** and choose the apps you want. MultiSeat can download missing apps. If you already use automatic updates, wait for **Update ready** and restart MultiSeat when Desktop 2 is idle.
 
-Start with the preview MSI. Get missing apps from **Set up**, or choose **Use setup ZIP** if you already have the [1.11.8 kit](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip). Desktop 2 can now use the ZIP too. Select **Run installer** to finish Roblox setup.
-
-**Launch both apps** checks for a visible Roblox window under your Windows account before opening Revolution. If Roblox takes longer, select **Check again** and launch Revolution once it appears. Confirm that Bee Swarm has loaded before pressing Start. [See the preview checks](docs/setup-import.md).
-
-## Current release
-
-**[Download MultiSeat for Windows x64 · MSI](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-beta-x64.msi)** · **[Get the full setup kit · ZIP](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip)**
-
-Choose one download. The **MSI** is the easiest option if you already play Roblox. MultiSeat can fetch either missing app during setup. The **ZIP** includes the same installer, the Roblox bootstrapper, Revolution Macro 0.9d-hotfix5, a setup screenshot and instructions. Extract it first and open **START HERE.txt**. Roblox still needs internet.
+**Already have the [1.11.8 setup ZIP](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip)?** Choose **Use setup ZIP** in Set up or inside Desktop 2. Select the original archive without extracting it. MultiSeat checks the files and skips installed apps. Leave the older MSI inside the archive. Roblox setup still requires internet. [See import details](docs/setup-import.md).
 
 [Roblox installer only](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/RobloxPlayerInstaller.exe) · [Revolution Macro only](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/RevolutionMacro.exe) · [Check file hashes](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/Setup-SHA256.txt)
 
@@ -26,14 +18,14 @@ Choose one download. The **MSI** is the easiest option if you already play Roblo
 
 ## Quick setup
 
-1. If you chose the ZIP, follow [the kit instructions](docs/setup-kit.txt) first. Install the **.msi** once and open **Set up**. If you already use 1.11.6 or later with automatic updates, just quit and reopen MultiSeat once the update is ready.
+1. Install the **.msi** and open **Set up**.
 2. **Choose apps.** MultiSeat checks your current Windows account. Keep the apps you want. **Change account** is optional.
    - **Get Roblox** downloads the Roblox Windows installer. Confirm before it runs.
    - **Install** beside Revolution Macro saves a verified copy for this account. It stays closed until you launch it.
-   - Already installed somewhere else? Tick the app and use **Browse** inside Desktop 2.
+   - Already installed somewhere else? Tick the app and use **Browse** inside Desktop 2. Choose **Remember location** to reuse that file across profiles on this Windows account. **Forget location** restores automatic detection. If a saved file disappears, MultiSeat checks the usual folders.
 3. Click **Save and continue**, then **Open Desktop 2**. Windows may ask to enable the feature. Use your current Windows sign-in for the desktop.
 4. In Desktop 2, double-click **MultiSeat - Bee Swarm**. Check **Run as**. If you chose another Windows account, sign in there and use **Get** for any missing apps.
-5. Choose **Launch both apps**. Check your Roblox login and press **Start** in Revolution once Bee Swarm loads. Close any idle copy of Revolution on your main desktop first.
+5. Choose **Launch both apps**. MultiSeat waits for a Roblox window before launching Revolution. If Roblox takes longer, choose **Check again**, then **Launch Revolution**. Check your Roblox login and press **Start** in Revolution once Bee Swarm loads. Close any idle copy of Revolution on your main desktop first.
 
 ![Setup with Roblox detected and Revolution ready to install](docs/setup.png)
 
@@ -62,8 +54,8 @@ In **Settings → Viewer**, enable **Macro mode** before connecting. It starts a
 
 [See the app picker](docs/macro-cleanup.png)
 
-1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. Nothing is selected by default. Filter by **Desktop 2** to see apps there first, ordered by private memory. **Running** includes other sessions. **Selected** shows your current choices. **Browse** can add a portable desktop executable.
-2. Open Desktop 2 using2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Save your work and review the matching windows. Uncheck individual apps or choose **Keep all open** to skip cleanup this time. Your saved list stays intact.
+1. Enable **Settings → Viewer → Macro mode** on your main desktop before connecting. Under **Close apps in Macro mode**, click **Choose apps**, tick the apps you want to close and click **Save selection**. Nothing is selected by default. Search by name or folder. Press Esc to clear the search. Filter by **Desktop 2** to see apps there first, ordered by private memory. **Running** includes other sessions. **Selected** shows your current choices. **Browse** can add a portable desktop executable.
+2. Open Desktop 2 using the same Windows account and launch Roblox or Revolution through MultiSeat. Save your work and review the matching windows. Uncheck individual apps or choose **Keep all open** to skip cleanup this time. Your saved list stays intact.
 3. If the game is already running, use **Clean up now** on **Launch apps** or **Help → Desktop 2 resources** inside Desktop 2. To disable cleanup, choose **Clear selection** and **Save selection**.
 
 [Review a launch in light mode](docs/review-light.png) · [Dark mode](docs/review-dark.png)
@@ -74,7 +66,7 @@ Each PC builds its own list on demand. MultiSeat checks the Start menu, register
 
 Cleanup requires a connected Macro mode viewer and a matching Windows user. If you use another Windows account for Roblox, run **Clean up now** from the original Desktop 2 launcher under the viewer account. The list stays in the local Windows profile. Cleanup requests a normal close for one main window per selected app. Apps can show a prompt or stay in the tray. It skips hidden processes, other sessions, other users and Windows components. No force quit, continuous monitoring or changes to startup apps.
 
-On the two-app launch screen, **Close this launcher once both apps open** is checked by default. It closes only the launcher after two visible-window checks for your Windows user. Reopen the shortcut inside Desktop 2 if needed.
+When both apps are ready or one is already open, **Close this launcher once both apps open** is checked by default. Launching a single app by itself keeps the launcher open. It closes only the launcher after two visible-window checks for your Windows user. Reopen the shortcut inside Desktop 2 if needed.
 
 **Help → Desktop 2 resources** shows a snapshot of private memory by process group. From inside Desktop 2 you can request a normal window close for selected optional apps owned by your account. Save your work first. Apps may keep running in the tray. Windows components, the viewer and the two game tools have no close button here. No Windows files are removed or startup settings changed.
 
@@ -96,7 +88,7 @@ If a publisher changes its signing certificate or the download fails, use the [o
 
 MultiSeat checks for updates in the background every time you launch it, including through the Bee Swarm shortcut or inside Desktop 2. Opening the dashboard or viewer from the tray also checks. Switching focus does not. If a check is already in progress, MultiSeat uses that request. The main dashboard continues checking every 12 hours. To opt out or check manually, open **Settings → Updates**. GitHub receives the network request and app version. Profiles, passwords and clipboard contents stay off the update feed.
 
-**Install 1.11.6 or later once.** The main dashboard downloads and verifies new builds in the background. Your game keeps running. The update takes effect the next time MultiSeat starts. Hiding the window keeps the current build open. To switch sooner, use **Settings → Updates → Restart MultiSeat** when Desktop 2 is idle. On older builds, quit MultiSeat and run the latest MSI once. Leave the JSON and .update files to the app.
+**Install 1.11.6 or later once.** The main dashboard downloads and verifies new builds in the background. Your game keeps running. The update takes effect the next time MultiSeat starts. Hiding the window keeps the current build open. To switch sooner, use **Settings → Updates → Restart MultiSeat** when Desktop 2 is idle. On older builds, quit MultiSeat and run the latest MSI once. Leave the JSON and .update files to the app. **Cancel** stops the current check or download. Use **Check now** to try again.
 
 The launcher in Program Files verifies the signed app and its SHA-256 digest before each handoff. Each Windows account has its own cache in %LOCALAPPDATA%\MultiSeat\Updates. Windows Installed apps shows the original installer version. See Settings for the running version. Turning automatic updates off stops future automatic downloads. Already verified updates still apply.
 

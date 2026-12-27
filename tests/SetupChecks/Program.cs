@@ -9,7 +9,37 @@ using System.Threading.Tasks;
 // Run against a trusted, unpackaged MultiSeat build. No account or network setup.
 internal static class SetupChecks {
     static void Log(string message)=>Console.WriteLine(message);
+    // The release directory contains the MSI, manifest, .update and Portable/MultiSeat.exe.
+    // Use each supported client build's own parser, pinned key and unpacker. Nothing is launched.
+    static async Task CheckRelease(Assembly client,string folder){
+        const BindingFlags stat=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
+        var release=client.GetType("Studio.Release",true);
+        var updates=client.GetType("Studio.AppUpdates",true);
+        var manifest=File.ReadAllBytes(Path.Combine(folder,"MultiSeat.json"));
+        var metadata=release.GetMethod("Parse",stat).Invoke(null,new object[]{manifest,Type.Missing,Type.Missing});
+        string version=(string)release.GetProperty("Version").GetValue(metadata);
+        string name=(string)release.GetProperty("FileName",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(metadata);
+        var verify=release.GetMethod("Verify",BindingFlags.Instance|BindingFlags.NonPublic);
+        using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        using var msi=File.OpenRead(Path.Combine(folder,name));
+        await (Task)verify.Invoke(metadata,new object[]{msi,timeout.Token});
+        using var package=File.OpenRead(Path.Combine(folder,$"MultiSeat-{version}.update"));
+        using var output=new FileStream(Path.Combine(Path.GetTempPath(),Path.GetRandomFileName()),
+            FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,FileOptions.DeleteOnClose);
+        var unpack=updates.GetMethod("Unpack",stat);
+        await (Task<byte[]>)unpack.Invoke(null,new object[]{package,output,version,timeout.Token,Type.Missing});
+        using var published=File.OpenRead(Path.Combine(folder,"Portable","MultiSeat.exe"));
+        output.Position=0;
+        if(!System.Security.Cryptography.SHA256.HashData(output).SequenceEqual(System.Security.Cryptography.SHA256.HashData(published)))
+            throw new InvalidDataException("Unpacked app differs from published executable.");
+        Log($"Client {client.GetName().Version} verified {version} manifest, MSI and signed app package.");
+    }
+
     [STAThread] static int Main(string[] args){
+        if(args.Length==3&&args[1]=="--release"){
+            CheckRelease(Assembly.LoadFrom(Path.GetFullPath(args[0])),Path.GetFullPath(args[2])).GetAwaiter().GetResult();
+            return 0;
+        }
         if(args.Length is <1 or >2){
             Console.Error.WriteLine("SetupChecks <path to built MultiSeat.dll> [original 1.11.8 kit ZIP]");
             return 2;
