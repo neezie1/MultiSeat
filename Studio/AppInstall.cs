@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 
 namespace Studio;
 
-// Only the two publisher endpoints below may supply files. Nothing in this
+// Only publisher downloads or a verified release kit supply files. Nothing in this
 // directory is used for MultiSeat updates or requests administrative access.
-internal static class AppInstall {
+internal static partial class AppInstall {
     const string RevVersion="v0.9d-hotfix5";
     const string RevHash="57B68CE2B5DEBB6C7B6BB809803AB9621789DD462FEB31842F2D17663F344251";
     const string RevURL="https://github.com/nosyliam/revolution-macro/releases/download/"+RevVersion+"/RevolutionMacro.exe";
@@ -94,7 +94,9 @@ internal static class AppInstall {
         if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
         return path;
     }
-    internal static async Task<string> Prepare(int index,string local,IProgress<long>? progress,CancellationToken token){
+    internal static Task<string> Prepare(int index,string local,IProgress<long>? progress,CancellationToken token)=>
+        PrepareCore(index,local,progress,token,null);
+    static async Task<string> PrepareCore(int index,string local,IProgress<long>? progress,CancellationToken token,Stream? source){
         string file=Name(index);
         token.ThrowIfCancellationRequested();
         if(Program.Admin||!Path.IsPathFullyQualified(local)||File.GetAttributes(local).HasFlag(FileAttributes.ReparsePoint))
@@ -110,7 +112,8 @@ internal static class AppInstall {
         string tmp=Path.Combine(scratch,file);
         try{
             using(var output=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true)){
-                await Release.FetchChecked(index==0?RobloxURL:RevURL,output,index==0?50000000:200000000,token,
+                if(source!=null)await source.CopyToAsync(output,65536,token).ConfigureAwait(false);
+                else await Release.FetchChecked(index==0?RobloxURL:RevURL,output,index==0?50000000:200000000,token,
                     uri=>Allowed(index,uri),progress).ConfigureAwait(false);
                 output.Flush(true);
             }

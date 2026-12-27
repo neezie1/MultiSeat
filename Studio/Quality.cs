@@ -330,6 +330,7 @@ public partial class Shell{
             if(showStep==null||Current.Account!=""||Current.ShareClipboard)return false;
             FinishScan();
             if(Children(Panel).OfType<ComboBox>().Any()||!ButtonFor("Change account").IsEnabled)return false;
+            if(ButtonFor("Use setup ZIP").Visibility!=Visibility.Visible||!ButtonFor("Use setup ZIP").IsEnabled)return false;
             if(ButtonFor("Get Roblox").Visibility!=Visibility.Visible||ButtonFor("Install").Visibility!=Visibility.Visible)return false;
             Click("Change account");
             if(Children(Panel).OfType<ComboBox>().Single().SelectedValue as string!="")return false;
@@ -356,6 +357,16 @@ public partial class Shell{
                 Click("Check again");FinishScan();
                 if(boxes[1].IsChecked==true)return false;
                 boxes[1].IsChecked=true;
+                string versions=Path.Combine(dir,"Roblox","Versions");
+                string game=Path.Combine(versions,"RobloxPlayerBeta.exe");
+                Directory.CreateDirectory(versions);
+                try{
+                    Quality.SampleImage(game);
+                    Click("Check again");FinishScan();
+                    if(ButtonFor("Use setup ZIP").Visibility!=Visibility.Collapsed)return false;
+                }finally{
+                    File.Delete(game);Directory.Delete(versions);Directory.Delete(Path.GetDirectoryName(versions)!);
+                }
             }finally{
                 File.Delete(setupFile);Directory.Delete(setupDir);Directory.Delete(Path.GetDirectoryName(setupDir)!);
             }

@@ -2,6 +2,10 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
+**Testing the 1.11.9 preview?** [Get the preview MSI](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.9-preview.1) and keep the [1.11.8 setup ZIP](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip) intact. Install the preview MSI when your desktops are idle. In **Set up → Choose apps**, select **Use setup ZIP** for your current Windows account. Pick the original ZIP in Downloads. Choose **Run installer** if Roblox is missing. [See the preview checks](docs/setup-import.md).
+
+## Current release
+
 **[Download MultiSeat for Windows x64 · MSI](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-beta-x64.msi)** · **[Get the full setup kit · ZIP](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip)**
 
 Choose one download. The **MSI** is the easiest option if you already play Roblox. MultiSeat can fetch either missing app during setup. The **ZIP** includes the same installer, the Roblox bootstrapper, Revolution Macro 0.9d-hotfix5, a setup screenshot and instructions. Extract it first and open **START HERE.txt**. Roblox still needs internet.

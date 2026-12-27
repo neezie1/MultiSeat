@@ -1,4 +1,4 @@
-MultiSeat 1.11.8 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.9 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -7,6 +7,9 @@ Start here
 2. Review the detected apps. Get Roblox downloads the signed installer.
    Confirm before running it. Install beside Revolution saves the verified
    app for this account. No reinstall is needed for detected apps.
+   Have the 1.11.8 Windows Setup Kit? Choose Use setup ZIP and select the
+   original ZIP in Downloads. This adds missing apps for the current user.
+   For Roblox, choose Run installer and finish the online setup.
 3. Select Save and continue. Enable and open Desktop 2 if prompted.
    Windows may ask for your current Windows sign-in.
 4. In Desktop 2, double-click MultiSeat - Bee Swarm. If you chose another

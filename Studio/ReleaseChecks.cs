@@ -66,6 +66,16 @@ static class ReleaseChecks {
     }
     internal static int Run(string dir){
         if(!CheckUpdates())return 150;
+        string broken=Path.Combine(dir,"incomplete-kit.zip");
+        try{
+            File.WriteAllText(broken,"truncated");
+            try{AppInstall.ImportZip(broken,dir,[],new System.Threading.CancellationToken(true)).GetAwaiter().GetResult();return 199;}
+            catch(OperationCanceledException){}
+            if(!Program.Admin&&Shell.ValidLocal(broken,"incomplete-kit.zip")){
+                try{AppInstall.ImportZip(broken,dir,[],default).GetAwaiter().GetResult();return 199;}
+                catch(InvalidDataException){}
+            }
+        }finally{File.Delete(broken);}
         var watch=new AppWatch();
         for(int initial=0;initial<4;initial++)
         for(int next=0;next<4;next++){

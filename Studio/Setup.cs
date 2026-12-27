@@ -226,7 +226,20 @@ public partial class Shell {
                 Button check=null!;
                 check=Secondary("Check again",()=>{});
                 check.Visibility=separate?Visibility.Collapsed:Visibility.Visible;
-                Panel.Children.Add(Pair(title,check));
+                bool staged=false;
+                var kit=Secondary("Use setup ZIP",()=>{});
+                kit.Visibility=Visibility.Collapsed;
+                kit.Margin=new Thickness(0,0,8,0);
+                kit.ToolTip="Choose the MultiSeat 1.11.8 ZIP to add missing apps for this Windows account. Nothing starts automatically.";
+                var tools=new StackPanel{Orientation=Orientation.Horizontal};
+                tools.Children.Add(kit);tools.Children.Add(check);
+                var appHeader=Pair(title,tools);
+                // The step label already says "Choose apps" in compact windows.
+                void FitHeader()=>title.Visibility=appHeader.ActualWidth-tools.ActualWidth<116?
+                    Visibility.Collapsed:Visibility.Visible;
+                appHeader.SizeChanged+=(_,_)=>FitHeader();
+                tools.SizeChanged+=(_,_)=>FitHeader();
+                Panel.Children.Add(appHeader);
                 var detail=Label(separate?"Check and install apps after signing in as "+account+".":"Looking for apps on this PC…");
                 detail.Margin=new Thickness(0,2,0,10);Panel.Children.Add(detail);
                 var fullHd=new CheckBox{Content="Use 1080p for AI Gather",IsChecked=preferFullHD,
@@ -243,6 +256,7 @@ public partial class Shell {
                     var status=found[i]=Label(separate?"Check after sign-in":"Looking for installed apps…");
                     status.Margin=new Thickness(27,4,0,0);left.Children.Add(status);
                     var guide=links[i]=separate?Secondary("Guide",()=>Guide(i)):InstallButton(i,i==0?"Get Roblox":"Install",Rescan);
+                    guide.Padding=new Thickness(9,6,9,6);
                     guide.Visibility=separate?Visibility.Visible:Visibility.Collapsed;
                     AutomationProperties.SetName(guide,appNames[i]+" installation guide");
                     Panel.Children.Add(new Border{Child=Pair(left,guide),Background=Graphic.Ink("F6F8FB"),CornerRadius=new CornerRadius(11),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,0,0,8)});
@@ -252,6 +266,7 @@ public partial class Shell {
                 void Rescan(){
                     save.IsEnabled=false;
                     foreach(var status in found){status.Text="Checking…";status.ToolTip=null;}
+                    kit.IsEnabled=false;
                     check.IsEnabled=false;check.Content="Checking…";
                     foreach(var link in links)link.IsEnabled=false;
                     discovery=Discover(3,new string?[2],results=>{
@@ -265,12 +280,18 @@ public partial class Shell {
                             found[i].ToolTip=results[i];
                             bool missing=results[i]==null;
                             links[i].Visibility=missing?Visibility.Visible:Visibility.Collapsed;
-                            if(missing)links[i].Content=i==0?"Get Roblox":"Install";
+                            if(missing)links[i].Content=i==0?(staged?"Run installer":"Get Roblox"):"Install";
+                            if(i==0&&missing&&staged){
+                                found[i].Text="Installer ready";
+                                links[i].ToolTip="Confirm to start Roblox setup. Internet required.";
+                            }
                             AutomationProperties.SetName(links[i],appNames[i]+" "+links[i].Content);
                             links[i].IsEnabled=true;
                         }
+                        kit.Visibility=(detected|(staged?1:0))==3?Visibility.Collapsed:Visibility.Visible;
+                        kit.IsEnabled=true;
                         updating=false;ShowResolutionChoice();
-                        detail.Text=detected switch{
+                        detail.Text=staged&&(detected&1)==0?"Choose Run installer to finish Roblox setup.":detected switch{
                             3=>"Both apps are ready. Keep the ones you want.",
                             0=>"Get an app below, or tick one to find it later.",
                             _=>"One app is ready. You can add the other now or later."
@@ -289,6 +310,10 @@ public partial class Shell {
                     draft=next;fresh=false;
                     Page(2);
                 },true));
+                kit.Click+=(_,_)=>UseSetupZip(kit,result=>{
+                    staged|=(result&1)!=0;
+                    Rescan();
+                });
                 check.Click+=(_,_)=>{if(installJob==null)Rescan();else Alert("The app will be checked after installation.");};
                 if(!separate)Rescan();
                 return;
