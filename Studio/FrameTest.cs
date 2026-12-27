@@ -79,7 +79,7 @@ sealed partial class Viewer {
             SetStage("Test complete");
             if(reduced){
                 var answer=MessageBox.Show(this,report+
-                    "Enable frame saving whenever you hide the viewer, including future connections? Screen detection may pause. You can turn it off in Settings.",
+                    "Enable frame saving on hide? MultiSeat keeps frames live when it detects Revolution. Other screen-reading apps may pause. You can turn this off in Settings.",
                     "Fewer display frames detected",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
                 Verify(false);
                 if(answer==DialogResult.Yes)EnableFrameSaving?.Invoke();

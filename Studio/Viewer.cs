@@ -14,9 +14,26 @@ interface Extended {
     void Get([MarshalAs(UnmanagedType.BStr)] string key,[Out,MarshalAs(UnmanagedType.Struct)] out object value);
 }
 
+// IMsTscNonScriptable begins with put_ClearTextPassword(BSTR). Keep the
+// transient BSTR out of managed strings and clear it immediately after the call.
+[ComImport,Guid("C1E6743A-41C1-4A74-832A-0DD06C1C7A0E"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface LocalPasswordSink {
+    void SetPassword(nint value);
+}
+
 sealed class Host() : AxHost("A0C63C30-F08D-4AB4-907C-34905D770C7D") {
     internal const string ClassId="A0C63C30-F08D-4AB4-907C-34905D770C7D";
     internal dynamic Client=>GetOcx()??throw new InvalidOperationException();
+    internal void ApplyLocalPassword(System.Security.SecureString password){
+        var control=(object)Client;
+        ((Extended)control).Get("ConnectToChildSession",out object child);
+        if(child is not true||!string.Equals((string)Client.Server,"localhost",StringComparison.OrdinalIgnoreCase)
+            ||(int)Client.Connected!=0||password.Length is <1 or >256)throw new InvalidOperationException();
+        var sink=(LocalPasswordSink)control;
+        var ptr=Marshal.SecureStringToBSTR(password);
+        try{sink.SetPassword(ptr);}
+        finally{Marshal.ZeroFreeBSTR(ptr);}
+    }
     internal bool ScaleRequested {get;private set;}
     // SmartSizing changes the local picture only. Negotiate the child's DPI
     // separately, before Connect, even when the console uses a higher scale.
@@ -88,6 +105,28 @@ sealed class Host() : AxHost("A0C63C30-F08D-4AB4-907C-34905D770C7D") {
 
 sealed partial class Viewer:Form {
     readonly Host host=new();
+    internal SignIns? ConnectionPasswords;
+    Guid desktopAttempt;
+    bool UseDesktopPassword(){
+        if(ConnectionPasswords==null||testing||Program.Remote||Program.Admin)return false;
+        string sid=Shell.DesktopSid();
+        if(!ConnectionPasswords.Exists(sid))return false;
+        try{
+            if(ConnectionPasswords.Paused(sid)){
+                status.Text="Saved sign-in paused. Use Windows sign-in or replace the saved password.";
+                return false;
+            }
+            desktopAttempt=ConnectionPasswords.BeginDesktopAttempt(sid);
+            using var password=ConnectionPasswords.Open(sid);
+            host.ApplyLocalPassword(password);
+            return true;
+        }catch(Exception ex) when(ex is System.IO.IOException or System.Security.Cryptography.CryptographicException or
+            UnauthorizedAccessException or COMException or InvalidCastException or InvalidOperationException){
+            desktopAttempt=Guid.Empty;
+            status.Text="Saved password unavailable. Use Windows sign-in.";
+            return false;
+        }
+    }
     internal bool MacroMode {get;}
     internal bool SilentRequested {get;}
     internal bool EffectsReduced=>host.EffectsReduced;
@@ -147,15 +186,34 @@ sealed partial class Viewer:Form {
         if(m.Msg==WmSessionChange&&watching&&RelevantChange(childId,m.LParam,m.WParam)&&!ending)
             timer.Interval=250;
         if(IsMinimize(m.Msg,m.WParam)&&!ending&&!failed){
-            Park();
+            ParkFromViewer();
             return;
         }
         base.WndProc(ref m);
     }
     internal volatile bool Parked,Online;
+    internal volatile int ViewRevision;
     internal Action? Changed;
     internal Action? RequestDisconnect;
 
+    // A viewer action may also park an idle dashboard. Internal tests and
+    // the dashboard’s explicit Hide viewer command leave the dashboard alone.
+    internal Action? UserParked;
+    void ParkFromViewer(){
+        bool notify=Online&&MacroMode&&conserve&&!Parked&&!TestingFrames&&!Verifying;
+        Park();
+        if(notify&&Parked)UserParked?.Invoke();
+    }
+    // Start the requested measurement on the viewer STA. A comparison must
+    // never suspend screen delivery, even if the saved preference requests it.
+    internal bool PrepareSample(bool hidden){
+        if(ending||failed||!Online||Verifying||TestingFrames||IsDisposed)return false;
+        if(hidden){
+            if(Parked&&controlParked)ResumeOutput();
+            if(!Parked)ParkCore(false);
+        }else RevealCore();
+        return Parked==hidden&&!controlParked;
+    }
     internal void Park(){
         CancelTest();
         // A second Hide during the temporary test must restore the embedded control.
@@ -179,8 +237,16 @@ sealed partial class Viewer:Form {
     void ApplyHiddenFrames(){
         if(Parked&&ReduceFrames&&!TestingFrames&&!Verifying&&!ending&&!failed)PauseOutput();
     }
+    // Suppressing the RDP stream can leave a vision macro looking at a stale frame.
+    // Unknown app ownership or an unreadable snapshot also keeps delivery live.
+    internal static bool KeepFrames(int? apps)=>apps is not (0 or 1);
+    bool NeedsFrames()=>!testing&&!TestingFrames&&KeepFrames(childId>0?AppPresence.Snapshot(childId):null);
     void PauseOutput(){
         if(!Online||!host.IsHandleCreated||controlParked)return;
+        if(NeedsFrames()){
+            frameSummary="Live frames kept for macro detection";
+            return;
+        }
         activeBounds=host.Bounds;
         ShowWindow(host.Handle,7); // SW_SHOWMINNOACTIVE on the embedded RDP window
         controlParked=IsIconic(host.Handle);
@@ -200,6 +266,7 @@ sealed partial class Viewer:Form {
     void ParkCore(bool minimize){
         if(ending||failed||Parked)return;
         if(WindowState!=FormWindowState.Minimized)previous=WindowState;
+        ViewRevision++;
         Parked=true;
         if(minimize)PauseOutput();
         Hide();SetCadence();
@@ -214,6 +281,7 @@ sealed partial class Viewer:Form {
         ResumeOutput();
         if(!Visible)Show();
         if(WindowState==FormWindowState.Minimized)WindowState=previous;
+        if(Parked)ViewRevision++;
         Parked=false;SetCadence();
         Activate();Changed?.Invoke();
     }
@@ -247,6 +315,7 @@ sealed partial class Viewer:Form {
     internal void SetMini(bool enabled){
         if(ending||IsDisposed||Mini==enabled||enabled&&(failed||!Online||Verifying||TestingFrames))return;
         if(Parked)Reveal();
+        ViewRevision++;
         Mini=enabled;
         if(enabled){
             wasMaximized=WindowState==FormWindowState.Maximized;
@@ -294,10 +363,11 @@ sealed partial class Viewer:Form {
         close.Click+=(_,_)=>{if(failed||!live)EndConnection();else RequestDisconnect?.Invoke();};
         var park=new Button{Text="Hide to tray",Dock=DockStyle.Right,Width=122,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(55,79,201),Cursor=Cursors.Hand,Enabled=true};
         park.FlatAppearance.BorderSize=0;
-        park.Click+=(_,_)=>Park();
+        park.Click+=(_,_)=>ParkFromViewer();
         help.BackColor=bar.BackColor;
         help.FlatAppearance.BorderSize=0;
         help.Click+=(_,_)=>MessageBox.Show(this,
+            "For repeated sign-in prompts, use Settings → Privacy → Desktop 2 sign-in on the main dashboard. Use your Windows password, not a PIN.\n\n"+
             "1. Open MultiSeat - Bee Swarm inside Desktop 2.\n\n"+
             "2. Check Run as, then launch your apps.\n\n"+
             "3. Click Start in Revolution after Bee Swarm loads.\n\n"+
@@ -360,8 +430,13 @@ sealed partial class Viewer:Form {
                 }
                 if(MacroMode&&!EffectsReduced)Text+="   ·   Standard effects";
                 if(!ScaleRequested)label+="   ·   Check scale in Desktop 2";
-                savingLabel=label+"   ·   Frame saving on hide";
+                savingLabel=label+"   ·   Frame saving when safe";
                 if(probe){
+                    // Local control contract test. No saved passwords, login or Connect call.
+                    using(var sample=new System.Security.SecureString()){
+                        sample.AppendChar('x');sample.MakeReadOnly();
+                        host.ApplyLocalPassword(sample);
+                    }
                     dynamic tested=host.Client;
                     if((int)tested.DesktopWidth!=options.Width||(int)tested.DesktopHeight!=options.Height||
                        (int)tested.ColorDepth!=32||!(bool)tested.AdvancedSettings7.SmartSizing)
@@ -434,6 +509,8 @@ sealed partial class Viewer:Form {
                     for(int cycle=0;cycle<10;cycle++)Minimize();
                     if(!Online)throw new InvalidOperationException();
                     ReduceFrames=true;
+                    if(!PrepareSample(true)||!Parked||OutputPaused||Visible||
+                        !PrepareSample(false)||Parked||!Visible||!ReduceFrames)throw new InvalidOperationException();
                     for(int cycle=0;cycle<3;cycle++){
                         Park();
                         if(Visible||!Parked||!controlParked||!Online)throw new InvalidOperationException();
@@ -452,15 +529,20 @@ sealed partial class Viewer:Form {
                             throw new InvalidOperationException();
                         Reveal();run=null;TestingFrames=false;
                     }
+                    int notifications=0;
+                    UserParked=()=>notifications++;
+                    Park();Reveal();
+                    if(notifications!=0)throw new InvalidOperationException();
                     var attempt=new FormClosingEventArgs(CloseReason.UserClosing,false);
                     OnFormClosing(attempt);
-                    if(!attempt.Cancel||!Parked||Visible||!Online)failed=true;
+                    if(!attempt.Cancel||!Parked||Visible||!Online||notifications!=(MacroMode&&conserve?1:0))failed=true;
                     Reveal();
                     if(Parked||!Visible||!Online)failed=true;
                     EndConnection();return;
                 }
                 if(Program.Enabled!=true||Program.Remote)throw new InvalidOperationException();
                 status.Text="Connecting to Desktop 2 on this PC…";
+                if(UseDesktopPassword())status.Text="Connecting with your saved Desktop 2 sign-in…";
                 host.Client.Connect();
                 live=true;
                 age.Start();
@@ -478,11 +560,24 @@ sealed partial class Viewer:Form {
                 if(decision==ConnectionResult.Ready){
                     if(Verifying){Verifying=false;SetCadence();Changed?.Invoke();}
                     if(!Online){
+                        if(desktopAttempt!=Guid.Empty){
+                            try{ConnectionPasswords?.Connected(Shell.DesktopSid(),desktopAttempt);}
+                            catch(Exception){/* Keep auto sign-in paused if storage is unavailable. */}
+                            desktopAttempt=Guid.Empty;
+                        }
                         System.Threading.Interlocked.Exchange(ref connectedAt,Environment.TickCount64);
                         childId=id;Online=true;ApplyHiddenFrames();SetCadence();park.Enabled=true;miniButton.Enabled=true;Changed?.Invoke();
                     }
                     if(timer.Interval==250)SetCadence();
-                    if(Parked)return;
+                    if(Parked){
+                        // Reuse the slow session health tick if an app starts while hidden.
+                        if(controlParked&&ReduceFrames&&!TestingFrames&&NeedsFrames()){
+                            ResumeOutput();
+                            frameSummary="Live frames restored for macro detection";
+                            Changed?.Invoke();
+                        }
+                        return;
+                    }
                     string message=stage.Length>0?stage:Mini?"Desktop 2":ReduceFrames?savingLabel:label;
                     if(status.Text!=message)status.Text=message;
 
@@ -490,7 +585,7 @@ sealed partial class Viewer:Form {
                 }
                 switch(decision){
                     case ConnectionResult.Retry:
-                        if(!Verifying){Verifying=true;CancelTest();Changed?.Invoke();}
+                        if(!Verifying){ViewRevision++;Verifying=true;CancelTest();Changed?.Invoke();}
                         status.Text="Checking the Windows session…";
                         timer.Interval=500;
                         break;
@@ -509,7 +604,7 @@ sealed partial class Viewer:Form {
         FormClosing+=(_,e)=>{
             if(!ending&&e.CloseReason==CloseReason.UserClosing&&!failed){
                 e.Cancel=true;
-                Park();
+                ParkFromViewer();
                 return;
             }
             Online=false;CancelTest();
@@ -519,7 +614,7 @@ sealed partial class Viewer:Form {
         FormClosed+=(_,_)=>timer.Dispose();
         Resize+=(_,_)=>{
             if(!ending&&!failed&&!Parked){
-                if(WindowState==FormWindowState.Minimized)Park();
+                if(WindowState==FormWindowState.Minimized)ParkFromViewer();
                 else previous=WindowState;
             }
         };

@@ -56,24 +56,51 @@ internal record LocalAccount(string Name,string Sid){
 }
 
 // A separate DPAPI blob per Windows SID. No plaintext file, password string or command-line secret.
-internal sealed class SignIns(string folder){
-    static string Key(string sid)=>"signin-"+new SecurityIdentifier(sid).Value+".dat";
+internal sealed class SignIns(string folder,bool desktop=false){
+    string Prefix=>desktop?"desktop-signin-":"signin-";
+    string Key(string sid)=>Prefix+new SecurityIdentifier(sid).Value+".dat";
     internal string FileFor(string sid)=>Path.Combine(folder,Key(sid));
-    static byte[] Purpose(string sid)=>Encoding.UTF8.GetBytes("MultiSeat / local launcher / 1 / "+sid);
+    byte[] Purpose(string sid)=>Encoding.UTF8.GetBytes((desktop?"MultiSeat / local child desktop / 1 / ":"MultiSeat / local launcher / 1 / ")+sid);
     void CheckFolder(){
         if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new IOException();
     }
     internal bool Exists(string sid)=>File.Exists(FileFor(sid));
     internal bool Any(){
-        try{return Directory.Exists(folder)&&Directory.EnumerateFiles(folder,"signin-S-*.dat").Any();}
+        try{return Directory.Exists(folder)&&Directory.EnumerateFiles(folder,Prefix+"S-*.dat").Any();}
         catch{return false;}
     }
-    internal void Forget(string sid){if(Directory.Exists(folder)){CheckFolder();File.Delete(FileFor(sid));}}
+    // A failed, cancelled or interrupted connection must not silently submit
+    // the same secret on every launch. This file contains only a random ID.
+    string Pending(string sid)=>FileFor(sid)+".pending";
+    internal bool Paused(string sid)=>desktop&&File.Exists(Pending(sid));
+    internal Guid BeginDesktopAttempt(string sid){
+        if(!desktop||!Exists(sid))throw new InvalidOperationException();
+        CheckFolder();
+        Guid id=Guid.NewGuid();
+        using var stream=new FileStream(Pending(sid),FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        stream.Write(id.ToByteArray());
+        return id;
+    }
+    internal void Connected(string sid,Guid attempt){
+        if(!desktop||attempt==Guid.Empty)return;
+        CheckFolder();
+        var f=new FileInfo(Pending(sid));
+        if(!f.Exists||f.Length!=16||f.Attributes.HasFlag(FileAttributes.ReparsePoint))return;
+        if(new Guid(File.ReadAllBytes(f.FullName))==attempt)File.Delete(f.FullName);
+    }
+    internal void Forget(string sid){
+        if(!Directory.Exists(folder))return;
+        CheckFolder();File.Delete(FileFor(sid));
+        if(desktop)File.Delete(Pending(sid));
+    }
     internal void ForgetAll(){
         if(!Directory.Exists(folder))return;
         CheckFolder();
-        foreach(var f in Directory.EnumerateFiles(folder,"signin-S-*.dat")){
-            string id=Path.GetFileNameWithoutExtension(f)[7..];
+        foreach(var f in Directory.EnumerateFiles(folder,Prefix+"S-*.dat*")){
+            string name=Path.GetFileName(f);
+            if(desktop&&name.EndsWith(".pending",StringComparison.Ordinal))name=name[..^8];
+            if(!name.EndsWith(".dat",StringComparison.Ordinal))continue;
+            string id=Path.GetFileNameWithoutExtension(name)[Prefix.Length..];
             if(System.Text.RegularExpressions.Regex.IsMatch(id,@"^S-\d+(-\d+)+$"))File.Delete(f);
         }
     }
@@ -91,6 +118,7 @@ internal sealed class SignIns(string folder){
         try{
             using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))stream.Write(encrypted);
             File.Move(temp,target,true);
+            if(desktop)File.Delete(Pending(sid));
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     internal SecureString Open(string sid){
@@ -113,15 +141,70 @@ public partial class Shell {
     PasswordBox? entry;
     bool authenticating;
     void ClearEntry(){entry?.Clear();entry=null;}
+    SignIns DesktopPasswords=>new(dataFolder,desktop:true);
+    internal static string DesktopSid(){
+        using var identity=WindowsIdentity.GetCurrent();
+        return identity.User?.Value??throw new InvalidOperationException();
+    }
+    void DesktopPasswordSettings(){
+        if(remote)return;
+        var store=DesktopPasswords;
+        var sid=DesktopSid();
+        bool exists=store.Exists(sid);
+        var buttons=new WrapPanel();
+        var edit=Secondary(exists?"Replace":"Save password",()=>EditDesktopPassword(sid,exists));
+        buttons.Children.Add(edit);
+        if(exists){
+            var forget=Secondary("Forget",()=>{
+                if(!Confirm("Forget Desktop 2 password?","Future connections will use Windows sign-in. Your current session stays open."))return;
+                try{store.Forget(sid);Go(3);Alert("Desktop 2 password removed.");}
+                catch{Alert("Couldn’t remove the saved password.");}
+            });
+            forget.Margin=new Thickness(8,0,0,0);buttons.Children.Add(forget);
+        }
+        Row("\uE7F4","Desktop 2 sign-in",Environment.UserName+(exists&&store.Paused(sid)?
+            " · Paused after an unfinished connection. Replace the password to try again.":exists?
+            " · Saved on this PC. Anyone using your unlocked account can connect.":" · Optional. Use your Windows password if the viewer asks each time."),buttons);
+    }
+    void EditDesktopPassword(string sid,bool replacing){
+        if(remote||authenticating)return;
+        ClearEntry();
+        Panel.Children.Clear();ResetActions();
+        Copy("Desktop 2 sign-in",true);
+        Copy("Windows account  ·  "+Environment.UserName);
+        Copy("Use your Windows password, not your PIN. Windows protects it for this user on this PC. Anyone using your unlocked account can connect.");
+        var field=entry=new PasswordBox{MaxLength=256,Width=320,HorizontalAlignment=HorizontalAlignment.Left,
+            Padding=new Thickness(10,8,10,8),Margin=new Thickness(0,10,0,12)};
+        AutomationProperties.SetName(field,"Desktop 2 Windows password");
+        Panel.Children.Add(field);
+        var buttons=new WrapPanel();
+        var save=ActionButton(replacing?"Replace password":"Save password",()=>{
+            if(!production||remote||field!=entry||sid!=DesktopSid())return;
+            using var password=field.SecurePassword;
+            field.Clear();
+            if(password.Length==0){Alert("Enter your Windows password first.");return;}
+            try{
+                DesktopPasswords.Save(sid,password);
+                Go(3);Alert("Saved for the next Desktop 2 connection. Windows may still ask you to sign in.");
+            }catch{Alert("Couldn’t save the password. Check access to AppData.");}
+        },true);
+        save.IsEnabled=false;
+        field.PasswordChanged+=(_,_)=>{using var p=field.SecurePassword;save.IsEnabled=p.Length!=0;};
+        buttons.Children.Add(save);
+        var cancel=Secondary("Cancel",()=>Go(3));cancel.Margin=new Thickness(8,0,0,0);
+        buttons.Children.Add(cancel);Panel.Children.Add(buttons);
+        if(production)field.Focus();
+    }
     void PasswordSettings(){
+        DesktopPasswordSettings();
         bool saved=signIns.Any();
         var forget=ActionButton("Forget all",()=>{
-            if(!production||!Confirm("Forget saved sign-ins?","Remove every Windows password saved by MultiSeat for your user on this PC? Running apps will stay open."))return;
+            if(!production||!Confirm("Forget saved sign-ins?","Remove saved app passwords? Your Desktop 2 connection password stays saved. Running apps will stay open."))return;
             try{signIns.ForgetAll();Go(3);Alert("Saved sign-ins removed.");}
             catch{Alert("Windows could not remove all saved sign-ins.");}
         });
         forget.IsEnabled=saved;
-        Row("\uE72E","Saved app sign-ins",saved?"For launching apps on Desktop 2 only.":"No Windows passwords saved.",forget);
+        Row("\uE72E","Saved app sign-ins",saved?"For launching apps on Desktop 2 only.":"No separate app passwords saved.",forget);
     }
     void AccountLauncher(string name,int mask){
         var account=LocalAccount.Check(name,out string issue);

@@ -146,13 +146,13 @@ public partial class Shell {
             catch{saving.IsChecked=windowOptions.OptimizeHidden;Alert("Could not save background settings.");return;}
             PostViewer(v=>v.SetConserve(windowOptions.OptimizeHidden));UpdateSampling();Refresh();
         };
-        Row("\uE945","Background mode","Pause inactive charts and check hidden sessions less often.",saving);
+        Row("\uE945","Background mode","Pause inactive charts. In Macro mode, hiding the viewer also hides an idle Overview when minimising to tray.",saving);
         if(!remote){
             Row("\uE7ED","App exit alerts","Notify if Roblox or Revolution disappears for two checks.",
                 Secondary(windowOptions.AppAlerts?"Disable alerts":"Enable alerts",ToggleAlerts));
             bool enabled=windowOptions.SaveFrames;
             Row("\uE7F4","Frame saving on hide",enabled?
-                "Turn off if your macro misses screen changes.":
+                "Keeps frames live when Revolution is detected on Desktop 2.":
                 "Pause the macro and test with a moving scene open.",
                 enabled?ActionButton("Turn off",()=>SaveFrameMode(false)):ActionButton("Test graphics",StartFrameTest));
         }
@@ -247,7 +247,7 @@ public partial class Shell {
         if(WindowState==WindowState.Minimized)WindowState=previousState;
         if(!IsVisible)Show();
         if(production)Activate();
-        if(!editing&&(Reload()||Menu.SelectedIndex<0))Go(Menu.SelectedIndex<0?4:Menu.SelectedIndex);
+        if(!editing&&measurement==null&&(Reload()||Menu.SelectedIndex<0))Go(Menu.SelectedIndex<0?4:Menu.SelectedIndex);
         Refresh();
     }
     void NotifyHidden(){
@@ -351,6 +351,8 @@ public partial class Shell {
             if(windowOptions.SaveFrames)yield return new("Turn off frame saving",()=>SaveFrameMode(false),can);
             else yield return new(v.TestingFrames?"Testing display frames…":"Test background graphics…",StartFrameTest,can&&!v.TestingFrames);
         }
+        yield return new("Viewer performance",()=>{Restore();if(measurement==null)ShowPerformance();},
+            can&&!editing&&!authenticating&&installJob==null);
         yield return new("Session check",()=>{Restore();Go(4);},can&&!editing);
         yield return new(windowOptions.AppAlerts?"Disable app exit alerts":"Enable app exit alerts",ToggleAlerts,can);
         yield return new("Disconnect viewer...",AskDisconnect,can&&own);

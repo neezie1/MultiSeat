@@ -263,10 +263,14 @@ public partial class Shell{
         plot.InvalidateVisual();
         if(stats.Capacity>0){
             double fraction=stats.Used/stats.Capacity;
-            if(Math.Abs(meter.Fraction-fraction)>.00001||(meter.Fraction>=.9)!=(fraction>=.9))meter.InvalidateVisual();
-            meter.Fraction=fraction;
+            // Repaint only when the visible fill or warning colour changes.
+            if(meter.ActualWidth<=0||Math.Abs(meter.Fraction-fraction)*meter.ActualWidth>=0.5||
+               (meter.Fraction>=.9)!=(fraction>=.9)){
+                meter.Fraction=fraction;
+                meter.InvalidateVisual();
+            }
             memoryInfo.Text=$"{stats.Capacity-stats.Used:0.0} GB available";
-            ram.Text=$"{stats.Used:0.0} of {stats.Capacity:0.0} GB";ramPercent.Text=$"{meter.Fraction:P0}";ramPercent.Foreground=Graphic.Ink(meter.Fraction>=.9?"B05416":"11805A");
+            ram.Text=$"{stats.Used:0.0} of {stats.Capacity:0.0} GB";ramPercent.Text=$"{fraction:P0}";ramPercent.Foreground=Graphic.Ink(meter.Fraction>=.9?"B05416":"11805A");
             if(displayedCapacity!=stats.Capacity){
                 displayedCapacity=stats.Capacity;
                 meter.ToolTip=$"{stats.Capacity:0.0} GB total";

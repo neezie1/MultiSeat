@@ -38,6 +38,13 @@ sealed class FrameCounter : IDisposable {
     void Collect(){
         if(query==0||session!=Program.Child||PdhCollectQueryData(query)!=0)throw new InvalidOperationException();
     }
+    internal void BeginSample()=>Collect();
+    internal double NextSample(){
+        Collect();
+        if(PdhGetFormattedCounterValue(counter,0x200,0,out var v)!=0||v.Status>1||
+            !double.IsFinite(v.Number)||v.Number<0)throw new InvalidOperationException();
+        return v.Number;
+    }
     internal async Task<double> Read(CancellationToken stop){
         // Discard the transition interval, then measure three complete seconds.
         await Task.Delay(1100,stop);
@@ -45,10 +52,7 @@ sealed class FrameCounter : IDisposable {
         double total=0;
         for(int i=0;i<3;i++){
             await Task.Delay(1000,stop);
-            Collect();
-            if(PdhGetFormattedCounterValue(counter,0x200,0,out var v)!=0||v.Status>1||
-                !double.IsFinite(v.Number)||v.Number<0)throw new InvalidOperationException();
-            total+=v.Number;
+            total+=NextSample();
         }
         return total/3;
     }

@@ -130,6 +130,11 @@ static class Checks {
             if(release!=0)return release;
             int extra=Quality.Run(dir);
             if(extra!=0)return extra;
+            if(!UsageSample.SelfTest())return 211;
+            if(Viewer.KeepFrames(0)||Viewer.KeepFrames(1)||!Viewer.KeepFrames(2)||
+                !Viewer.KeepFrames(3)||!Viewer.KeepFrames(null))return 210;
+            if(!Shell.ParkOverview(0,true,false)||Shell.ParkOverview(3,true,false)||
+                Shell.ParkOverview(0,false,false)||Shell.ParkOverview(0,true,true))return 209;
             if(!shell.CheckUpdateLaunches(dir))return 154;
             if(!shell.CheckFlow(dir))return 61;
             if(!headless&&!shell.CheckWindows())return 39;

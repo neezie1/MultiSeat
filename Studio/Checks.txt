@@ -1,4 +1,4 @@
-MultiSeat 1.11.14 beta | Desktop and account checks
+MultiSeat 1.11.17 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -12,6 +12,15 @@ routing, theme persistence, preserving drafts, live launch summaries and app dis
 Checks also cover remembered app paths, missing and oversized location
 files, invalid installer placeholders, cancelling an update in progress,
 and single-app launches with and without a second window already open.
+Exits 204–208 cover desktop password isolation, protected data and removal.
+The viewer probe sets a synthetic BSTR on a disconnected local control.
+It never reads real passwords or attempts to log on. Exit 209 covers
+keeping other dashboard pages and busy operations visible.
+Exit 210 checks the live frame safeguard. Exit 211 covers CPU arithmetic,
+process turnover, stale comparisons, app changes and cancellation. Exits 212–216 check sign-in pause,
+conflicting attempts, replacement and completion with synthetic data.
+The viewer probe checks showing and hiding with live delivery enabled.
+The Performance page checks disconnected controls without starting a test.
 Exit 146 covers the account list, 147 covers launcher arguments, 148
 covers app status and account mismatches, and 149 covers mini view bounds.
 Exits 200 to 202 cover cross-desktop preference changes, a busy writer

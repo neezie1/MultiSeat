@@ -2,7 +2,7 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
-**[Download MultiSeat 1.11.14 for Windows x64 · MSI](https://github.com/neezie1/MultiSeat/releases/download/v1.11.14/MultiSeat-1.11.14-beta-x64.msi)**
+**[Download MultiSeat 1.11.17 for Windows x64 · MSI](https://github.com/neezie1/MultiSeat/releases/download/v1.11.17/MultiSeat-1.11.17-beta-x64.msi)**
 
 Install the MSI once. Open **Set up** and choose the apps you want. MultiSeat can download missing apps. If you already use automatic updates, wait for **Update ready** and restart MultiSeat when Desktop 2 is idle.
 
@@ -92,7 +92,9 @@ MultiSeat checks for updates in the background every time you launch it, includi
 
 The launcher in Program Files verifies the signed app and its SHA-256 digest before each handoff. Each Windows account has its own cache in %LOCALAPPDATA%\MultiSeat\Updates. Windows Installed apps shows the original installer version. See Settings for the running version. Turning automatic updates off stops future automatic downloads. Already verified updates still apply.
 
-Preferences live in %LOCALAPPDATA%\MultiSeat\Studio. Saved launcher passwords use Windows DPAPI. Anyone with access to your unlocked account could reuse a saved sign-in. Clipboard sharing is off by default. When enabled, both desktops can read the clipboard even when the viewer is hidden.
+Use **Help → Performance → Compare both** during steady gameplay. MultiSeat measures the viewer open and hidden for 15 seconds each, then leaves it hidden. The table separates app CPU, private memory and display stream rate. Stream FPS measures screen delivery. Open **Viewer performance** from the system tray to return to this page. MultiSeat flags restarts between tests, low available memory and a drop in stream rate of more than half during active display delivery. You can export a local text table without account names or paths.
+
+Preferences live in %LOCALAPPDATA%\MultiSeat\Studio. Settings → Privacy lets you save the current Windows password for Desktop 2. A separate saved sign-in can launch apps as another local user. Both use Windows DPAPI. An unfinished connection pauses automatic sign-in until you replace the password. Anyone with access to your unlocked account could reuse a saved sign-in. Clipboard sharing is off by default. When enabled, both desktops can read the clipboard even when the viewer is hidden.
 
 For troubleshooting use **Help → Diagnostics**. Review any report before sharing. Never post login details, private server links or AppData files in issues.
 

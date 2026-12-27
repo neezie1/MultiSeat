@@ -90,6 +90,29 @@ internal static class Quality {
             try{using var broken=store.Open(id);return 53;}catch(CryptographicException){}
             store.Save(id,value);store.Forget(otherId);
             if(store.Exists(otherId)||!store.Any())return 54;
+            var desktop=new SignIns(dir,desktop:true);
+            try{
+                if(desktop.Any()||desktop.Exists(id))return 204;
+                File.WriteAllBytes(desktop.FileFor(id),contents);
+                try{using var crossed=desktop.Open(id);return 205;}catch(CryptographicException){}
+                desktop.Save(id,value);
+                using(var copy=desktop.Open(id))if(!Same(copy,chars)||!copy.IsReadOnly())return 206;
+                var earlierAttempt=desktop.BeginDesktopAttempt(id);
+                if(!new SignIns(dir,desktop:true).Paused(id)||store.Paused(id))return 212;
+                try{desktop.BeginDesktopAttempt(id);return 213;}catch(IOException){}
+                desktop.Save(id,value);
+                if(desktop.Paused(id))return 214;
+                var next=desktop.BeginDesktopAttempt(id);
+                desktop.Connected(id,earlierAttempt);
+                if(!desktop.Paused(id))return 215;
+                desktop.Connected(id,next);
+                if(desktop.Paused(id)||!desktop.Exists(id))return 216;
+                desktop.BeginDesktopAttempt(id);
+                desktop.ForgetAll();
+                if(desktop.Exists(id)||desktop.Paused(id)||!store.Exists(id))return 207;
+                desktop.Save(id,value);desktop.BeginDesktopAttempt(id);desktop.Forget(id);
+                if(desktop.Any()||desktop.Paused(id)||!store.Exists(id))return 208;
+            }finally{desktop.ForgetAll();}
             var test=new LocalAccount("Test User",id);
             for(int mask=1;mask<=3;mask++){
                 var start=Shell.LauncherStart(test,value,mask,Environment.ProcessPath!);
@@ -222,10 +245,26 @@ public partial class Shell{
             Go(3);
             void Category(string text)=>Children(Panel).OfType<RadioButton>().Single(b=>b.Content as string==text).IsChecked=true;
             Category("Privacy");_=ButtonFor("Forget all");
+            Click("Save password");
+            if(entry==null||ButtonFor("Save password").IsEnabled)return false;
+            var draftPassword=entry;
+            draftPassword.Password="temporary test input";
+            if(!ButtonFor("Save password").IsEnabled)return false;
+            Click("Cancel");
+            using(var cleared=draftPassword.SecurePassword)
+                if(cleared.Length!=0||entry!=null||DesktopPasswords.Any())return false;
             Category("Display & system");_=ButtonFor("Edit profile");
             Category("App data");_=ButtonFor("Reset data");
             Category("Updates");_=ButtonFor("Check now");
             if(ButtonFor("Restart MultiSeat").Visibility!=Visibility.Collapsed)return false;
+            Go(0);ShowPerformance();
+            if(!ButtonFor("Compare both").IsEnabled||!Commands().Any(c=>c.Title=="Viewer performance"))return false;
+            Go(4);Category("Performance");
+            if(!ButtonFor("Measure open").IsEnabled||!ButtonFor("Measure hidden").IsEnabled||
+               ButtonFor("Save results").IsEnabled||ButtonFor("Cancel test").Visibility==Visibility.Visible)return false;
+            Click("Compare both");Click("Measure hidden");
+            if(measurement!=null||openSample!=null||hiddenSample!=null)return false;
+            Category("Diagnostics");Go(3);
             Category("Viewer");_=ButtonFor(windowOptions.AppAlerts?"Disable alerts":"Enable alerts");
             try{
                 if(LoadCleanup().Length!=0||!CheckLaunchReview())return false;

@@ -51,6 +51,26 @@ internal static class SetupChecks {
         var dir=Directory.CreateTempSubdirectory("MultiSeatSetupCheck-").FullName;
         try{
             if(args.Length==1){
+                // The process list must never aggregate a matching app on a different desktop.
+                if(asm.GetType("Studio.UsageSample") is Type usage){
+                    using var self=Process.GetCurrentProcess();
+                    var read=usage.GetMethod("ReadGroup",stat);
+                    Array Group(string name,int session)=>(Array)read.Invoke(null,new object[]{name,session})
+                        ??throw new Exception("could not inspect test process");
+                    var own=Group(self.ProcessName,self.SessionId);
+                    if(!own.Cast<object>().Any(x=>(int)x.GetType().GetProperty("Id").GetValue(x)==self.Id))
+                        throw new Exception("local probe missing");
+                    if(Group(self.ProcessName,int.MaxValue).Length!=0||
+                       Group("MultiSeatMissing-"+Guid.NewGuid().ToString("N"),self.SessionId).Length!=0)
+                        throw new Exception("wrong desktop or missing process counted");
+                    var sample=usage.GetMethod("Measure",stat);
+                    try{
+                        var rejected=(Task)sample.Invoke(null,new object[]{self.SessionId,new Func<bool>(()=>false),null,CancellationToken.None});
+                        rejected.GetAwaiter().GetResult();
+                        throw new Exception("stale session accepted");
+                    }catch(OperationCanceledException){}
+                    Log("Performance checks passed for session filtering, missing apps and stale sessions");
+                }
                 var detect=asm.GetType("Studio.Shell").GetMethod("Detect",stat).CreateDelegate<Func<string,int,string>>();
                 var fixture=asm.GetType("Studio.Quality").GetMethod("SampleImage",stat).CreateDelegate<Action<string>>();
                 var versions=Path.Combine(dir,"Roblox","Versions");

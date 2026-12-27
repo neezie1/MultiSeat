@@ -1,4 +1,4 @@
-MultiSeat 1.11.14 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.17 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -34,7 +34,33 @@ shows your choices as you go through setup. Open apps stay signed in.
 Viewer controls
 
 Ctrl+1 to Ctrl+4 switch pages outside editing and sign-in. F1 opens Help.
-Use Settings > Privacy for clipboard sharing and saved sign-ins.
+Settings > Privacy on the main desktop has two separate sign-ins.
+Desktop 2 sign-in is optional. If Windows prompts on each connection,
+choose Save password and use the current Windows account password (not a
+PIN). The password is used on the next local connection. Windows may
+still ask you to sign in. Replace or forget it here if it stops working.
+If a connection does not finish, automatic sign-in pauses. Replace the
+password in Privacy to enable it again. Forget removes it.
+Saved app sign-ins apply to alternate users inside Desktop 2 only.
+Windows DPAPI protects passwords for the current user. Anyone using your
+unlocked account can reuse them. Forget them before uninstalling.
+With Macro mode, Background mode and minimise to tray enabled, hiding the
+viewer also hides the idle Overview. Other dashboard pages stay open.
+Frame saving leaves the display stream active for Revolution. If an app
+starts after hiding, detection runs on the next session health check.
+
+Help > Performance compares the viewer open and hidden. Click Compare both
+during a steady activity. The viewer opens, then hides and stays connected.
+Each sample runs for 15 seconds after a short settling period. You can also
+measure either view separately. Switching pages or views stops a test.
+CPU percentages are shares of the entire PC. App rows cover the Roblox
+player and Revolution processes in Desktop 2. Memory shows private bytes at
+the end of each sample. Stream FPS measures the Windows display stream, not
+game FPS. Save results writes a local text table without account names.
+Sampling stops when the test ends. Use Show viewer to return to the game.
+The system tray and Desktop 2 menu also have a Viewer performance shortcut.
+The page flags app changes, a large drop in display delivery and low free
+RAM. Repeat with the same apps running if a comparison is inconclusive.
 
 Mini view keeps Desktop 2 above your other windows. Drag its title bar
 to move it. Full view restores the previous size. The game keeps the
