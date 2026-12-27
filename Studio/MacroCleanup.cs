@@ -89,7 +89,7 @@ public partial class Shell {
         var draft=current.ToHashSet(CleanupInventory.Compare);
         var detected=new List<CleanupInventory.Entry>();
         var search=new TextBox{MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center,MaxLength=96,
-            ToolTip="Search app name or executable",Margin=new Thickness(0,0,8,0)};
+            ToolTip="Search by app name or path. Esc clears the search.",Margin=new Thickness(0,0,8,0)};
         AutomationProperties.SetName(search,"Search apps");
         var tabs=new ComboBox{ItemsSource=new[]{"All apps","Running","Selected","Desktop 2"},SelectedIndex=0,
             MinWidth=124,MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center};
@@ -103,7 +103,12 @@ public partial class Shell {
         var browse=Secondary("Browse…",()=>{});
         var save=ActionButton("Save selection",()=>{},true);
         int revision=0;
-        bool scanning=false;
+        bool scanning=false,syncing=false;
+        CancellationTokenSource? scanJob=null;
+        box.Unloaded+=(_,_)=>scanJob?.Cancel();
+        // Retain controls for this scan only. Filtering reuses the same rows and
+        // leaves unchanged items attached, including their keyboard focus.
+        var rows=new Dictionary<string,(Border Row,CheckBox Choice)>(CleanupInventory.Compare);
         void Summary(){
             detail.Text=current.Length==0?"Choose apps to close on Desktop 2 before launching.":$"{current.Length} selected · Desktop 2 only";
         }
@@ -117,14 +122,25 @@ public partial class Shell {
         }
         void Draw(){
             if(scanning)return;
-            options.Children.Clear();
             string query=search.Text.Trim();
             var shown=detected.Where(e=>(tabs.SelectedIndex switch{1=>e.Running,2=>draft.Contains(e.Key),3=>e.OnSecond,_=>true})&&
                 (e.Name.Contains(query,StringComparison.OrdinalIgnoreCase)||
-                 CleanupInventory.Display(e.Key).Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
+                 e.File.Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
             message.Text=detected.Count==0?"No eligible apps found. Browse for a desktop app.":
                 $"{shown.Length} of {detected.Count} apps · {detected.Count(a=>a.Running)} running";
+            var keep=shown.Select(e=>e.Key).ToHashSet(CleanupInventory.Compare);
+            for(int i=options.Children.Count-1;i>=0;i--)
+                if(options.Children[i] is not Border {Tag:string key}||!keep.Contains(key))options.Children.RemoveAt(i);
+            int position=0;
             foreach(var item in shown){
+                if(rows.TryGetValue(item.Key,out var cached)){
+                    syncing=true;
+                    try{cached.Choice.IsChecked=draft.Contains(item.Key);}
+                    finally{syncing=false;}
+                    if(cached.Row.Parent==null)options.Children.Insert(position,cached.Row);
+                    position++;
+                    continue;
+                }
                 var caption=Text(item.Name,14,"Heading",true);
                 caption.TextTrimming=TextTrimming.CharacterEllipsis;
                 var itemInfo=new StackPanel();
@@ -139,10 +155,12 @@ public partial class Shell {
                     ToolTip=item.File.Length==0?item.Name:item.File};
                 AutomationProperties.SetName(choice,item.Name+" · "+CleanupInventory.Display(item.Key));
                 choice.Checked+=(_,_)=>{
+                    if(syncing)return;
                     if(draft.Count>=MaxChoices){choice.IsChecked=false;Alert("Choose up to 128 apps.");return;}
                     draft.Add(item.Key);Counts();
                 };
                 choice.Unchecked+=(_,_)=>{
+                    if(syncing)return;
                     draft.Remove(item.Key);Counts();
                     if(tabs.SelectedIndex==2)Draw();
                 };
@@ -161,8 +179,10 @@ public partial class Shell {
                 status.VerticalAlignment=VerticalAlignment.Center;
                 var line=new DockPanel();
                 line.Children.Add(mark);line.Children.Add(Pair(choice,status));
-                options.Children.Add(new Border{Child=line,Padding=new Thickness(4,3,10,3),
-                    BorderBrush=Graphic.Ink("Border"),BorderThickness=new Thickness(0,0,0,1)});
+                var row=new Border{Child=line,Padding=new Thickness(4,3,10,3),Tag=item.Key,
+                    BorderBrush=Graphic.Ink("Border"),BorderThickness=new Thickness(0,0,0,1)};
+                rows[item.Key]=(row,choice);
+                options.Children.Insert(position++,row);
             }
             if(shown.Length==0&&detected.Count>0)options.Children.Add(Label(
                 tabs.SelectedIndex==3&&query==""?"No eligible apps detected on Desktop 2. Connect and scan again.":
@@ -177,24 +197,33 @@ public partial class Shell {
         }
         async Task Scan(){
             int request=++revision;
+            scanJob?.Cancel();
+            using var job=CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
+            scanJob=job;
             scanning=true;refresh.IsEnabled=browse.IsEnabled=clear.IsEnabled=save.IsEnabled=false;
             message.Text="Checking installed and running apps…";
-            missingRow.Visibility=Visibility.Collapsed;options.Children.Clear();
+            missingRow.Visibility=Visibility.Collapsed;options.Children.Clear();rows.Clear();detected.Clear();
             bool Active()=>request==revision&&Panel.IsAncestorOf(box)&&!quitting&&!shutdown;
             try{
                 var saved=draft.ToArray();
-                var result=production?await Task.Run(()=>CleanupInventory.ScanAll(saved)):
+                var result=production?await Task.Run(()=>CleanupInventory.ScanPicker(saved,job.Token),job.Token):
                     SafeChoices(sampleCleanup).Select(k=>new CleanupInventory.Entry(k,CleanupInventory.Display(k),"Installed",k is "Steam" or "Discord"){
                         OnSecond=k=="Steam",Elsewhere=k=="Discord",SecondBytes=k=="Steam"?215L*1048576:0}).ToArray();
                 if(!Active())return;
                 detected=result.ToList();
                 scanning=false;Draw();list.ScrollToTop();
+            }catch(OperationCanceledException) when(job.IsCancellationRequested){
+                if(Active())message.Text="Scan stopped. Choose Scan again to retry.";
             }catch(Exception){
                 if(Active())message.Text="Couldn’t check apps. Scan again to retry.";
-            }finally{if(Active()){scanning=false;refresh.IsEnabled=browse.IsEnabled=true;}}
+            }finally{
+                if(scanJob==job)scanJob=null;
+                if(Active()){scanning=false;refresh.IsEnabled=browse.IsEnabled=true;}
+            }
         }
         void Collapse(){
-            revision++;scanning=false;
+            revision++;scanning=false;scanJob?.Cancel();
+            options.Children.Clear();rows.Clear();detected.Clear();
             box.Visibility=Visibility.Collapsed;toggle.Content="Choose apps";
         }
         toggle.Click+=(_,_)=>{
@@ -205,6 +234,9 @@ public partial class Shell {
             discovery=Scan();
         };
         search.TextChanged+=(_,_)=>{Draw();list.ScrollToTop();};
+        search.PreviewKeyDown+=(_,e)=>{
+            if(e.Key==System.Windows.Input.Key.Escape&&search.Text.Length>0){search.Clear();e.Handled=true;}
+        };
         tabs.SelectionChanged+=(_,_)=>{Draw();list.ScrollToTop();};
         browse.Click+=(_,_)=>{
             if(!production||scanning)return;
@@ -225,7 +257,7 @@ public partial class Shell {
         browse.Margin=new Thickness(0,0,8,0);controls.Children.Add(browse);controls.Children.Add(refresh);
         box.Children.Add(Pair(message,controls));
         var input=new Grid();input.Children.Add(search);
-        var hint=Text("Search apps",13,"Body");
+        var hint=Text("Search apps or paths",13,"Body");
         hint.Margin=new Thickness(12,0,0,0);hint.VerticalAlignment=VerticalAlignment.Center;
         hint.IsHitTestVisible=false;input.Children.Add(hint);
         search.TextChanged+=(_,_)=>hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;

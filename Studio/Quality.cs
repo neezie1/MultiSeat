@@ -270,10 +270,19 @@ public partial class Shell{
                 Click("Choose apps");
                 var query=Children(Panel).OfType<TextBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Search apps");
                 var mode=Children(Panel).OfType<ComboBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Filter apps");
+                try{CleanupInventory.ScanPicker([],new System.Threading.CancellationToken(true));return false;}
+                catch(OperationCanceledException){}
                 query.Text="sketch";
                 var matching=Children(Panel).OfType<CheckBox>().Where(b=>b.ToolTip is string p&&p.EndsWith("Sketch.exe")).ToArray();
                 if(matching.Length!=2)return false;
-                matching.Single(b=>b.ToolTip as string==firstApp[4..]).IsChecked=true;
+                var chosenBox=matching.Single(b=>b.ToolTip as string==firstApp[4..]);
+                chosenBox.IsChecked=true;
+                for(int pass=0;pass<10;pass++){
+                    query.Text=@"E:\Programs\Two";
+                    if(Children(Panel).Contains(chosenBox))return false;
+                    query.Text=@"D:\Portable";
+                    if(!Children(Panel).Contains(chosenBox)||chosenBox.IsChecked!=true)return false;
+                }
                 query.Clear();mode.SelectedIndex=1;
                 if(!Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Steam"))return false;
                 mode.SelectedIndex=3;

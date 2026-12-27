@@ -7,6 +7,7 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using System.Windows.Interop;
@@ -113,7 +114,7 @@ internal static partial class CleanupInventory {
         return path==null?null:Identify(path,"Running")?.Key;
     }
     // Ask Windows for Start menu targets. Never execute or resolve shortcut arguments.
-    static void StartApps(Action<string,string?> add){
+    static void StartApps(Action<string,string?> add,CancellationToken token){
         object? shell=null,folder=null,items=null;
         static void Free(object? item){
             if(item!=null&&Marshal.IsComObject(item))Marshal.ReleaseComObject(item);
@@ -128,7 +129,7 @@ internal static partial class CleanupInventory {
             items=((dynamic)folder).Items();
             if(items==null)return;
             int count=Math.Min(4096,(int)((dynamic)items).Count);
-            for(int i=0;i<count;i++){
+            for(int i=0;i<count&&!token.IsCancellationRequested;i++){
                 object? item=null;
                 try{
                     item=((dynamic)items).Item(i);
@@ -138,7 +139,7 @@ internal static partial class CleanupInventory {
             }
         }catch(Exception){}finally{Free(items);Free(folder);Free(shell);}
     }
-    static void AppPaths(Action<string> add){
+    static void AppPaths(Action<string> add,CancellationToken token){
         foreach(var hive in new[]{RegistryHive.LocalMachine,RegistryHive.CurrentUser})
         foreach(var view in new[]{RegistryView.Registry32,RegistryView.Registry64}){
             try{
@@ -146,6 +147,7 @@ internal static partial class CleanupInventory {
                 using var apps=root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths");
                 if(apps==null)continue;
                 foreach(string name in apps.GetSubKeyNames().Take(2048)){
+                    if(token.IsCancellationRequested)return;
                     try{
                         using var entry=apps.OpenSubKey(name);
                         if(entry?.GetValue("") is string path)add(path.Trim().Trim('"'));
@@ -167,7 +169,9 @@ internal static partial class CleanupInventory {
         }
         internal Entry Apply(Entry value)=>value with{Running=Second||Other,OnSecond=Second,Elsewhere=Other,SecondBytes=Bytes};
     }
-    internal static Entry[] ScanAll(string[] saved){
+    internal static Entry[] ScanAll(string[] saved)=>ScanPicker(saved,default);
+    internal static Entry[] ScanPicker(string[] saved,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         var entries=new Dictionary<string,Entry>(Compare);
         var checkedFiles=new HashSet<string>(Compare);
         var live=new Dictionary<string,Activity>(Compare);
@@ -191,13 +195,16 @@ internal static partial class CleanupInventory {
             if(Identify(path,source,name) is {} app)entries[app.Key]=app;
         }
         foreach(var label in ScanInstalled())entries[label]=new(label,label,"Installed");
-        StartApps((path,name)=>Add(path,"Start menu",name));
-        AppPaths(path=>Add(path,"Installed"));
+        token.ThrowIfCancellationRequested();
+        StartApps((path,name)=>Add(path,"Start menu",name),token);
+        token.ThrowIfCancellationRequested();
+        AppPaths(path=>Add(path,"Installed"),token);
+        token.ThrowIfCancellationRequested();
         foreach(var key in saved)if(key.StartsWith(Prefix,StringComparison.Ordinal))Add(key[Prefix.Length..],"Added");
         using var me=WindowsIdentity.GetCurrent();
         if(me.User is {} user)foreach(var p in Process.GetProcesses()){
             using(p)try{
-                if(p.SessionId<=0||!MacroGuard.SameUser(p.Id,user))continue;
+                if(token.IsCancellationRequested||p.SessionId<=0||!MacroGuard.SameUser(p.Id,user))continue;
                 if(RunningLabel(p) is {} label){
                     entries.TryAdd(label,new(label,label,"Running"));
                     if(!icons.ContainsKey(label)&&ImagePath(p) is {} knownPath&&FileLabel(knownPath)==label)
@@ -210,8 +217,12 @@ internal static partial class CleanupInventory {
                 if(!entries.ContainsKey(key)&&p.MainWindowHandle!=0)Add(path,"Running");
             }catch(Exception){}
         }
+        token.ThrowIfCancellationRequested();
         return entries.Values.Select(e=>live.TryGetValue(e.Key,out var activity)?activity.Apply(e):e)
-            .Select(e=>e with{Icon=SmallIcon(icons.GetValueOrDefault(e.Key)??e.File)})
+            .Select(e=>{
+                token.ThrowIfCancellationRequested();
+                return e with{Icon=SmallIcon(icons.GetValueOrDefault(e.Key)??e.File)};
+            })
             .OrderByDescending(e=>e.OnSecond).ThenByDescending(e=>e.SecondBytes)
             .ThenByDescending(e=>e.Running).ThenBy(e=>e.Name,Compare).ToArray();
     }

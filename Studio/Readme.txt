@@ -1,4 +1,4 @@
-MultiSeat 1.11.12 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.13 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -91,8 +91,9 @@ prefer full-size startup. Performance depends on your PC and workload.
 In Settings > Viewer > Close apps in Macro mode, choose optional apps
 and save the selection. Nothing is selected by default. Each PC checks
 its own Start menu, registered apps and running programs for your account.
-Search by name, filter by Desktop 2, Running or Selected, or choose Browse
-for a portable Windows desktop app. Some Store apps and background-only
+Search by name or folder path. Press Esc to clear the search. Filter by
+Desktop 2, Running or Selected, or use Browse for a portable desktop app.
+Your selections survive searches and filter changes. Cancel discards edits. Some Store apps and background-only
 tools have no accessible desktop executable or main window.
 Selections stay local to your Windows profile. If an app moves after an
 update, scan again and select its new location. Remove missing clears

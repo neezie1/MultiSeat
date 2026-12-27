@@ -2,9 +2,9 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
-**[Try 1.11.12 for Windows x64](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.12-preview.1)** · Optional preview
+**[Try 1.11.13 for Windows x64](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.13-preview.1)** · Optional preview
 
-**New in this preview** · Check which apps are running on Desktop 2, sort them by memory use automatically and review the exact windows before asking them to close. Uncheck any app to leave it open for one launch.
+**New in this preview** · Search apps by name or folder path. Press Esc to clear the search. The picker reuses its rows as you type, keeps your selections across filters and stops pending scan work when you leave.
 
 Start with the preview MSI. Get missing apps from **Set up**, or choose **Use setup ZIP** if you already have the [1.11.8 kit](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip). Desktop 2 can now use the ZIP too. Select **Run installer** to finish Roblox setup.
 
