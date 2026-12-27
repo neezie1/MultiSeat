@@ -197,6 +197,7 @@ public partial class Shell{
         void Click(string title)=>ButtonFor(title).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var original=model;
         try{
+            windowOptions=WindowPreferences.Load(dir);
             testApps=dir;model=Profiles.Default(new());Go(1);
             if(!CheckTheme())return false;
             SetCompact(true);
@@ -405,6 +406,19 @@ public partial class Shell{
             if(HasLaunch())return false;
             if(Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Use my saved profile instead")==false)return false;
             if(!ButtonFor("Get Roblox Player").IsEnabled||!ButtonFor("Get Revolution Macro").IsEnabled)return false;
+            if(!ButtonFor("Use setup ZIP").IsEnabled)return false;
+            var setupCache=Directory.CreateDirectory(Path.Combine(dir,"MultiSeat","Installers")).FullName;
+            var cached=Path.Combine(setupCache,AppInstall.Name(0));
+            try{
+                File.WriteAllText(cached,"placeholder");
+                Click("Check again");
+                if(!ButtonFor("Run installer").IsEnabled||!ButtonFor("Use setup ZIP").IsEnabled)return false;
+                File.SetLastWriteTimeUtc(cached,DateTime.UtcNow.AddHours(-26));
+                Click("Check again");
+                if(!ButtonFor("Get Roblox Player").IsEnabled)return false;
+            }finally{
+                File.Delete(cached);Directory.Delete(setupCache);Directory.Delete(Path.GetDirectoryName(setupCache)!);
+            }
             if(!downloads.SequenceEqual(new[]{"https://www.roblox.com/download","https://revolutionmacro.com/download"}))return false;
             var mock=Path.Combine(dir,"Programs","RevolutionMacro");
             Directory.CreateDirectory(mock);
@@ -420,12 +434,15 @@ public partial class Shell{
                     Quality.SampleImage(game);
                     Click("Check again");
                     if(!ButtonFor("Launch both apps").IsEnabled||!ButtonFor("Roblox only").IsEnabled)return false;
+                    if(Children(Panel).OfType<Button>().Any(b=>b.Content as string=="Use setup ZIP"))return false;
                     var exit=Children(Panel).OfType<CheckBox>().Single(b=>b.Content as string=="Close this launcher once both apps open");
                     var initial=windowOptions.CloseLauncher;
+                    // Simulate the dashboard changing macro mode after this launcher opened.
+                    var external=WindowPreferences.Change(dir,p=>p with{MacroMode=!windowOptions.MacroMode});
                     foreach(bool value in new[]{!initial,initial}){
                         exit.IsChecked=value;
                         exit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        if(windowOptions.CloseLauncher!=value||WindowPreferences.Load(dir).CloseLauncher!=value)return false;
+                        if(windowOptions!=external with{CloseLauncher=value}||WindowPreferences.Load(dir)!=windowOptions)return false;
                     }
                     bool PathShown()=>Children(Panel).OfType<TextBlock>().Any(t=>t.Text==game);
                     var show=Children(Panel).OfType<Button>().First(b=>b.Content as string=="Show path");

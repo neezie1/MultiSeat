@@ -37,10 +37,19 @@ public partial class Shell {
     static string? SearchInstall(string root,int index){
         var filename=index==0?"RobloxPlayerBeta.exe":"RevolutionMacro.exe";
         try{
-            if(!Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return null;
-            return Directory.EnumerateDirectories(root).Take(300).Prepend(root)
-                .Select(d=>Path.Combine(d,filename)).Where(f=>ValidLocal(f,filename))
-                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault(f=>ExecutableFile(f,filename));
+            // Validate the common parent once. Order candidates by file metadata,
+            // then run the complete path and PE checks on each finalist in order.
+            // Old Roblox versions often leave many sibling directories behind.
+            if(!ValidLocalFolder(root))return null;
+            var parent=new DirectoryInfo(root);
+            var candidates=parent.EnumerateDirectories().Take(300).Prepend(parent)
+                .Where(d=>(d.Attributes&FileAttributes.ReparsePoint)==0)
+                .Select(d=>new FileInfo(Path.Combine(d.FullName,filename)))
+                .Where(f=>f.Exists&&(f.Attributes&FileAttributes.ReparsePoint)==0&&f.Length>=512)
+                .OrderByDescending(f=>f.LastWriteTimeUtc);
+            foreach(var item in candidates)
+                if(ExecutableFile(item.FullName,filename))return item.FullName;
+            return null;
         }catch{return null;}
     }
     internal static string? LocateApp(string local,int index,string[] shared){
@@ -57,6 +66,7 @@ public partial class Shell {
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)];
     string? FindApp(int index)=>LocateApp(testApps??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),index,SharedInstalls());
     string? testApps;
+    bool HasSavedSetup()=>AppInstall.InstallerSaved(testApps??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
     int scanGeneration;
     Task? discovery;
     // Capture inputs on the UI thread. A late disk scan must not redraw a different page.
@@ -281,8 +291,9 @@ public partial class Shell {
                             bool missing=results[i]==null;
                             links[i].Visibility=missing?Visibility.Visible:Visibility.Collapsed;
                             if(missing)links[i].Content=i==0?(staged?"Run installer":"Get Roblox"):"Install";
+                            if(i==0&&missing&&!staged)links[i].ToolTip="Get the Windows installer from Roblox.";
                             if(i==0&&missing&&staged){
-                                found[i].Text="Installer ready";
+                                found[i].Text="Installer saved";
                                 links[i].ToolTip="Confirm to start Roblox setup. Internet required.";
                             }
                             AutomationProperties.SetName(links[i],appNames[i]+" "+links[i].Content);
@@ -296,7 +307,7 @@ public partial class Shell {
                             0=>"Get an app below, or tick one to find it later.",
                             _=>"One app is ready. You can add the other now or later."
                         };
-                    });
+                    },items=>staged=items[0]==null&&HasSavedSetup());
                 }
                 SetupSummary(user,selectedApps,size,()=>Page(0));
                 Footer(save=ActionButton("Save and continue",()=>{
@@ -310,10 +321,7 @@ public partial class Shell {
                     draft=next;fresh=false;
                     Page(2);
                 },true));
-                kit.Click+=(_,_)=>UseSetupZip(kit,result=>{
-                    staged|=(result&1)!=0;
-                    Rescan();
-                });
+                kit.Click+=(_,_)=>UseSetupZip(kit,3&~(detected|(staged?1:0)),Rescan);
                 check.Click+=(_,_)=>{if(installJob==null)Rescan();else Alert("The app will be checked after installation.");};
                 if(!separate)Rescan();
                 return;

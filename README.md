@@ -2,7 +2,11 @@
 
 Run **Bee Swarm Simulator (BSS)** and **Revolution Macro** on a second local Windows desktop while you use your main desktop. Open the viewer to check your hive, pin a small window above other apps, or hide it in the system tray.
 
-**Testing the 1.11.9 preview?** [Get the preview MSI](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.9-preview.1) and keep the [1.11.8 setup ZIP](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip) intact. Install the preview MSI when your desktops are idle. In **Set up → Choose apps**, select **Use setup ZIP** for your current Windows account. Pick the original ZIP in Downloads. Choose **Run installer** if Roblox is missing. [See the preview checks](docs/setup-import.md).
+**[Try 1.11.10 for Windows x64](https://github.com/neezie1/MultiSeat/releases/tag/v1.11.10-preview.1)** · Optional preview
+
+Start with the preview MSI. Get missing apps from **Set up**, or choose **Use setup ZIP** if you already have the [1.11.8 kit](https://github.com/neezie1/MultiSeat/releases/download/v1.11.8/MultiSeat-1.11.8-Windows-Setup-Kit.zip). Desktop 2 can now use the ZIP too. Select **Run installer** to finish Roblox setup.
+
+**Launch both apps** checks for a visible Roblox window under your Windows account before opening Revolution. If Roblox takes longer, select **Check again** and launch Revolution once it appears. Confirm that Bee Swarm has loaded before pressing Start. [See the preview checks](docs/setup-import.md).
 
 ## Current release
 

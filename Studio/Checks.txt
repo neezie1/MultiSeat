@@ -1,4 +1,4 @@
-MultiSeat 1.11.9 beta | Desktop and account checks
+MultiSeat 1.11.10 beta | Desktop and account checks
 
 Run MultiSeat.exe --check and --stress as a standard Windows user.
 A zero exit code indicates success. Both modes use temporary test data.
@@ -11,6 +11,9 @@ The setup checks cover account selection, unavailable accounts, shortcut
 routing, theme persistence, preserving drafts, live launch summaries and app discovery.
 Exit 146 covers the account list, 147 covers launcher arguments, 148
 covers app status and account mismatches, and 149 covers mini view bounds.
+Exits 200 to 202 cover cross-desktop preference changes, a busy writer
+and damaged settings. Exit 203 covers launch timing, cancellation, slow
+starts and wrong-account detection using simulated window states.
 Exit 199 covers cancelled and incomplete setup ZIP imports.
 Exit 150 covers manifest signatures, version handling, download host
 restrictions, damaged installers, invalid update lengths and hashes,

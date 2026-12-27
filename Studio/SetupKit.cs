@@ -13,7 +13,8 @@ internal static partial class AppInstall {
     const string Kit118="EF134BBA7124E5A346A2BDCD6AB55A7E714835E3BF4983D2BB12280441CB4484";
     // Authenticate the entire archive before parsing it. Keep the same read handle
     // through extraction. Only the two fixed app paths are read, never the MSI.
-    internal static async Task<int> ImportZip(string zip,string local,string[] shared,CancellationToken token){
+    internal static async Task<int> ImportZip(string zip,string local,string[] shared,CancellationToken token,int missing){
+        if(missing is <1 or >3)throw new ArgumentOutOfRangeException(nameof(missing));
         token.ThrowIfCancellationRequested();
         if(Program.Admin||!zip.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)||
            !Shell.ValidLocal(zip,Path.GetFileName(zip)))throw new InvalidOperationException();
@@ -25,7 +26,7 @@ internal static partial class AppInstall {
         int added=0;
         for(int i=0;i<2;i++){
             token.ThrowIfCancellationRequested();
-            if(Shell.LocateApp(local,i,shared)!=null)continue;
+            if((missing&(1<<i))==0||Shell.LocateApp(local,i,shared)!=null)continue;
             string key=i==0?Name(i):"RevolutionMacro/"+RevVersion+"/"+Name(i);
             var entry=archive.GetEntry(key);
             if(entry==null||entry.Length!=(i==0?13890000:98811520))throw new InvalidDataException();
@@ -38,9 +39,10 @@ internal static partial class AppInstall {
 }
 
 public partial class Shell {
-    async void UseSetupZip(Button button,Action<int> refresh){
+    async void UseSetupZip(Button button,int missing,Action refresh){
         if(!production||shutdown||quitting||changing||launching)return;
         if(installJob!=null){Alert("Finish the current install first.");return;}
+        if(missing is <1 or >3)return;
         var picker=new Microsoft.Win32.OpenFileDialog{
             Title="Choose the MultiSeat 1.11.8 Windows Setup Kit",Filter="Setup ZIP (*.zip)|*.zip",CheckFileExists=true
         };
@@ -52,22 +54,24 @@ public partial class Shell {
         installJob=job;
         var caption=button.Content;
         button.Content="Checking ZIP…";button.IsEnabled=false;
-        int result=-1;
+        string? issue=null;
         try{
             var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var shared=SharedInstalls();
             string zip=picker.FileName;
-            result=await Task.Run(()=>AppInstall.ImportZip(zip,local,shared,job.Token),job.Token);
+            await Task.Run(()=>AppInstall.ImportZip(zip,local,shared,job.Token,missing),job.Token);
         }catch(OperationCanceledException){
             if(Here())Alert("Setup stopped. Check again to see which apps are ready.");
         }catch(InvalidDataException){
-            if(Here())Alert("Verification failed. Choose the original 1.11.8 setup ZIP or use the individual app buttons.");
+            issue="Verification failed. Choose the original 1.11.8 setup ZIP or use the individual app buttons.";
         }catch(Exception){
-            if(Here())Alert("Couldn’t use this ZIP. Save it in Downloads and open MultiSeat without administrator rights.");
+            issue="Couldn’t use this ZIP. Check the local file, available space and permissions.";
         }finally{
             button.Content=caption;button.IsEnabled=true;
             if(installJob==job)installJob=null;
         }
-        if(Here()&&result>=0)refresh(result);
+        if(!Here()||job.IsCancellationRequested)return;
+        refresh();
+        if(issue!=null)Alert(issue);
     }
 }

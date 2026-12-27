@@ -64,15 +64,31 @@ static class ReleaseChecks {
         var start=AppUpdates.Start(Environment.ProcessPath!,["--signed-in-apps","3"]);
         return !start.UseShellExecute&&start.ArgumentList.SequenceEqual(new[]{"--signed-in-apps","3"});
     }
+    static bool CheckLaunchWait(){
+        bool Simulate(Shell.Availability[] states,int cancelAfter,int expectedCalls,bool expected){
+            int calls=0,waits=0;
+            var result=Shell.WaitForGame(
+                ()=>System.Threading.Tasks.Task.FromResult(states[Math.Min(calls++,states.Length-1)]),
+                ms=>{waits++;return System.Threading.Tasks.Task.CompletedTask;},
+                ()=>waits<cancelAfter).GetAwaiter().GetResult();
+            return result==expected&&calls==expectedCalls;
+        }
+        const Shell.Availability open=Shell.Availability.Open,loading=Shell.Availability.Background;
+        return Simulate([open],99,2,true)&&Simulate([loading,open,loading,open,open],99,5,true)&&
+            Simulate([open,Shell.Availability.OtherUser],99,2,false)&&Simulate([loading],99,10,false)&&
+            Simulate([Shell.Availability.Unknown],99,10,false)&&Simulate([open],2,1,false)&&
+            Simulate([open],0,0,false);
+    }
     internal static int Run(string dir){
+        if(!CheckLaunchWait())return 203;
         if(!CheckUpdates())return 150;
         string broken=Path.Combine(dir,"incomplete-kit.zip");
         try{
             File.WriteAllText(broken,"truncated");
-            try{AppInstall.ImportZip(broken,dir,[],new System.Threading.CancellationToken(true)).GetAwaiter().GetResult();return 199;}
+            try{AppInstall.ImportZip(broken,dir,[],new System.Threading.CancellationToken(true),3).GetAwaiter().GetResult();return 199;}
             catch(OperationCanceledException){}
             if(!Program.Admin&&Shell.ValidLocal(broken,"incomplete-kit.zip")){
-                try{AppInstall.ImportZip(broken,dir,[],default).GetAwaiter().GetResult();return 199;}
+                try{AppInstall.ImportZip(broken,dir,[],default,3).GetAwaiter().GetResult();return 199;}
                 catch(InvalidDataException){}
             }
         }finally{File.Delete(broken);}
@@ -96,6 +112,20 @@ static class ReleaseChecks {
         if(WindowPreferences.Load(dir)!=prefs)return 74;
         File.WriteAllText(WindowPreferences.PathFor(dir),"{\"MinimiseToTray\":false,\"OptimizeHidden\":true,\"SaveFrames\":true}");
         if(WindowPreferences.Load(dir)!=new WindowPreferences(false,true,true,false))return 75;
+        var old=WindowPreferences.Load(dir);
+        WindowPreferences.Change(dir,p=>p with{MacroMode=true,SilentDesktop=true});
+        var updated=WindowPreferences.Change(dir,p=>p with{CloseLauncher=false});
+        if(updated!=old with{MacroMode=true,SilentDesktop=true,CloseLauncher=false})return 200;
+        using(var blocked=WindowPreferences.Lock(dir)){
+            try{WindowPreferences.Change(dir,p=>p with{SaveFrames=false});return 201;}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
+        }
+        if(WindowPreferences.Load(dir)!=updated)return 201;
+        File.WriteAllText(WindowPreferences.PathFor(dir),"{");
+        try{WindowPreferences.Change(dir,p=>p with{MacroMode=true});return 202;}
+        catch(JsonException){}
+        if(File.ReadAllText(WindowPreferences.PathFor(dir))!="{")return 202;
+        old.Save(dir);
         static SeatProfile Parse(string text)=>SeatTemplate.Read(new MemoryStream(Encoding.UTF8.GetBytes(text)));
         foreach(int width in Options.Sizes)
         foreach(bool gpu in new[]{true,false})

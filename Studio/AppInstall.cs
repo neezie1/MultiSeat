@@ -94,6 +94,14 @@ internal static partial class AppInstall {
         if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
         return path;
     }
+    // A display hint only. PrepareCore always verifies before use, including cache hits.
+    internal static bool InstallerSaved(string local){
+        try{
+            var file=Path.Combine(local,"MultiSeat","Installers",Name(0));
+            return Shell.ValidLocal(file,Name(0))&&File.GetLastWriteTimeUtc(file)>DateTime.UtcNow.AddDays(-1)
+                &&new FileInfo(file).Length is >0 and <=50000000;
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException){return false;}
+    }
     internal static Task<string> Prepare(int index,string local,IProgress<long>? progress,CancellationToken token)=>
         PrepareCore(index,local,progress,token,null);
     static async Task<string> PrepareCore(int index,string local,IProgress<long>? progress,CancellationToken token,Stream? source){

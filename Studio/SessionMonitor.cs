@@ -97,8 +97,8 @@ public partial class Shell {
         }finally{watchingApps=false;}
     }
     void ToggleAlerts(){
-        var next=windowOptions with{AppAlerts=!windowOptions.AppAlerts};
-        try{next.Save(dataFolder);windowOptions=next;}
+        bool enable=!windowOptions.AppAlerts;
+        try{windowOptions=WindowPreferences.Change(dataFolder,p=>p with{AppAlerts=enable});}
         catch{Restore();Alert("Unable to save app alerts. Check Local AppData permissions.");return;}
         SyncMonitoring();
         if(Menu.SelectedIndex==3)Go(3);
@@ -141,7 +141,7 @@ public partial class Shell {
             Padding=new Thickness(18,13,18,13),Margin=new Thickness(0,13,0,0)});
         var rows=new System.Collections.Generic.List<string>();
         void Item(string name,string text){rows.Add(name+"    "+text);}
-        Item("MultiSeat","1.11.9 beta  ·  "+(Environment.Is64BitProcess?"x64":"x86"));
+        Item("MultiSeat","1.11.10 beta  ·  "+(Environment.Is64BitProcess?"x64":"x86"));
         Item("Windows build",Environment.OSVersion.Version.Build.ToString());
         Item("Child sessions",feature);
         Item("Windows session",sessionState);

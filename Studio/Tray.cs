@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,21 +14,43 @@ using Drawing=System.Drawing;
 namespace Studio;
 internal record WindowPreferences(bool MinimiseToTray=true,bool OptimizeHidden=true,bool SaveFrames=false,bool AppAlerts=false,bool MacroMode=false,bool SilentDesktop=false,bool CloseLauncher=true){
     internal static string PathFor(string folder)=>System.IO.Path.Combine(folder,"window.json");
-    internal static WindowPreferences Load(string folder){
+    static WindowPreferences Read(string folder){
+        var path=PathFor(folder);
         try{
-            var file=new System.IO.FileInfo(PathFor(folder));
-            if(file.Exists&&file.Length<=512&&!file.Attributes.HasFlag(System.IO.FileAttributes.ReparsePoint))
-                return System.Text.Json.JsonSerializer.Deserialize<WindowPreferences>(System.IO.File.ReadAllText(file.FullName))??new();
-        }catch(Exception e) when(e is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException){}
-        return new();
+            if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
+            using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+            if(input.Length>512)throw new IOException();
+            return System.Text.Json.JsonSerializer.Deserialize<WindowPreferences>(input)??new();
+        }catch(FileNotFoundException){return new();}
+        catch(DirectoryNotFoundException){return new();}
+    }
+    internal static WindowPreferences Load(string folder){
+        try{return Read(folder);}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException){return new();}
+    }
+    // Both desktops can write the same preferences. Only apply the field the
+    // user changed to the latest file, with one writer across Windows sessions.
+    internal static FileStream Lock(string folder){
+        Directory.CreateDirectory(folder);
+        if(File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
+        return new FileStream(Path.Combine(folder,"window.lock"),FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose);
+    }
+    internal static WindowPreferences Change(string folder,Func<WindowPreferences,WindowPreferences> change){
+        using var guard=Lock(folder);
+        var latest=Read(folder);
+        var next=change(latest);
+        if(next!=latest)next.Save(folder);
+        return next;
     }
     internal void Save(string folder){
         System.IO.Directory.CreateDirectory(folder);
         if(System.IO.File.GetAttributes(folder).HasFlag(System.IO.FileAttributes.ReparsePoint))throw new System.IO.IOException();
         var temp=System.IO.Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
-        using(var stream=new System.IO.FileStream(temp,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.None))
-            System.Text.Json.JsonSerializer.Serialize(stream,this);
-        try{System.IO.File.Move(temp,PathFor(folder),true);}
+        try{
+            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                System.Text.Json.JsonSerializer.Serialize(stream,this);
+            File.Move(temp,PathFor(folder),true);
+        }
         finally{if(System.IO.File.Exists(temp))System.IO.File.Delete(temp);}
     }
 }
@@ -70,22 +93,21 @@ public partial class Shell {
     }
     void WindowSettings(){
         Copy("Next connection",true);
-        void Preference(string icon,string title,string help,string action,bool value,Func<bool,WindowPreferences> change){
+        void Preference(string icon,string title,string help,string action,bool value,Func<WindowPreferences,bool,WindowPreferences> change){
             var box=new CheckBox{Content=action,IsChecked=value,VerticalAlignment=VerticalAlignment.Center};
             System.Windows.Automation.AutomationProperties.SetName(box,title);
             box.Click+=(_,_)=>{
-                var next=change(box.IsChecked==true);
-                try{next.Save(dataFolder);windowOptions=next;value=box.IsChecked==true;}
+                try{windowOptions=WindowPreferences.Change(dataFolder,p=>change(p,box.IsChecked==true));value=box.IsChecked==true;}
                 catch{box.IsChecked=value;Alert("Could not save the viewer preference.");return;}
                 if(opening)Alert("Saved for the next connection. Your current session is unchanged.");
             };
             Row(icon,title,help,box);
         }
         Preference("\uE7F4","Macro mode","Open at up to 960 × 540 with fewer effects. Desktop 2 keeps its full resolution.","Enable",
-            windowOptions.MacroMode,value=>windowOptions with{MacroMode=value});
+            windowOptions.MacroMode,(p,value)=>p with{MacroMode=value});
         CleanupSettings();
         Preference("\uE767","Desktop 2 audio","Skip audio playback in the viewer. Main desktop sound stays on.","Mute",
-            windowOptions.SilentDesktop,value=>windowOptions with{SilentDesktop=value});
+            windowOptions.SilentDesktop,(p,value)=>p with{SilentDesktop=value});
         Panel.Children.Add(new Border{Height=14});
         Copy("Window behaviour",true);
         var options=new StackPanel{Orientation=Orientation.Horizontal};
@@ -108,9 +130,8 @@ public partial class Shell {
         }
         Describe();
         void Save(bool trayMode){
-            var next=windowOptions with{MinimiseToTray=trayMode};
-            if(next==windowOptions)return;
-            try{next.Save(dataFolder);windowOptions=next;}
+            if(trayMode==windowOptions.MinimiseToTray)return;
+            try{windowOptions=WindowPreferences.Change(dataFolder,p=>p with{MinimiseToTray=trayMode});}
             catch{Alert("Could not save this choice. Check access to Local AppData.");}
             Describe();
         }
@@ -121,10 +142,9 @@ public partial class Shell {
             VerticalAlignment=VerticalAlignment.Center,Cursor=Cursors.Hand};
         System.Windows.Automation.AutomationProperties.SetName(saving,"Pause unfocused Overview updates and reduce hidden viewer checks");
         saving.Click+=(_,_)=>{
-            var next=windowOptions with{OptimizeHidden=saving.IsChecked==true};
-            try{next.Save(dataFolder);windowOptions=next;}
+            try{windowOptions=WindowPreferences.Change(dataFolder,p=>p with{OptimizeHidden=saving.IsChecked==true});}
             catch{saving.IsChecked=windowOptions.OptimizeHidden;Alert("Could not save background settings.");return;}
-            PostViewer(v=>v.SetConserve(next.OptimizeHidden));UpdateSampling();Refresh();
+            PostViewer(v=>v.SetConserve(windowOptions.OptimizeHidden));UpdateSampling();Refresh();
         };
         Row("\uE945","Background mode","Pause inactive charts and check hidden sessions less often.",saving);
         if(!remote){
@@ -139,8 +159,7 @@ public partial class Shell {
         Panel.Children.Add(new Border{Height=22});
     }
     void SaveFrameMode(bool enabled){
-        var next=windowOptions with{SaveFrames=enabled};
-        try{next.Save(dataFolder);windowOptions=next;}
+        try{windowOptions=WindowPreferences.Change(dataFolder,p=>p with{SaveFrames=enabled});}
         catch{
             if(!enabled)PostViewer(v=>v.StandardFrames());
             Alert("Could not save frame settings. Check access to Local AppData.");

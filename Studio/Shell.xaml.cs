@@ -373,6 +373,7 @@ public partial class Shell:Window {
             try{
                 if(Directory.Exists(dataFolder)){
                     if(File.GetAttributes(dataFolder).HasFlag(FileAttributes.ReparsePoint))throw new IOException();
+                    using var guard=WindowPreferences.Lock(dataFolder);
                     signIns.ForgetAll();
                     ResetTheme();
                     File.Delete(OptOutPath);
@@ -408,14 +409,22 @@ public partial class Shell:Window {
         Answer("Why can’t I connect?","Use a compatible Windows PC with the Remote Desktop client. Enable child sessions in Set up. If another viewer is connected, use that window.");
         Answer("How do I remove my data?","Choose Settings > App data > Reset data to clear saved sign-ins and profiles. Before uninstalling, save your work, sign out of Desktop 2 and quit MultiSeat from the tray.");
     }
+    static bool FixedPath(string path)=>Path.IsPathFullyQualified(path)&&path.Length>=5&&
+        path[1]==':'&&path[2]=='\\'&&path.IndexOf(':',2)<0&&new DriveInfo(path[..3]).DriveType==DriveType.Fixed;
+    static bool PlainParents(DirectoryInfo? dir){
+        for(;dir!=null;dir=dir.Parent)
+            if(!dir.Exists||(dir.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+        return true;
+    }
+    static bool ValidLocalFolder(string folder){
+        try{return FixedPath(folder)&&PlainParents(new DirectoryInfo(folder));}
+        catch{return false;}
+    }
     internal static bool ValidLocal(string file,string expected){
         try{
-            if(!Path.IsPathFullyQualified(file)||file.Length<5||file[1]!=':'||file[2]!='\\'||file.IndexOf(':',2)>=0||
-               !string.Equals(Path.GetFileName(file),expected,StringComparison.OrdinalIgnoreCase))return false;
-            if(new DriveInfo(file[..3]).DriveType!=DriveType.Fixed||!File.Exists(file))return false;
-            for(FileSystemInfo? f=new FileInfo(file);f!=null;f=f is FileInfo info?info.Directory:((DirectoryInfo)f).Parent)
-                if(f.Attributes.HasFlag(FileAttributes.ReparsePoint))return false;
-            return true;
+            if(!FixedPath(file)||!string.Equals(Path.GetFileName(file),expected,StringComparison.OrdinalIgnoreCase))return false;
+            var info=new FileInfo(file);
+            return info.Exists&&(info.Attributes&FileAttributes.ReparsePoint)==0&&PlainParents(info.Directory);
         }catch{return false;}
     }
     internal static bool AccountOK(string text)=>Regex.IsMatch(text,@"\A[A-Za-z0-9_][A-Za-z0-9_ .-]{0,19}\z")&&text==text.Trim()&&!text.EndsWith('.');

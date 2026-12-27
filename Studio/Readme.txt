@@ -1,4 +1,4 @@
-MultiSeat 1.11.9 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.10 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -13,10 +13,13 @@ Start here
 3. Select Save and continue. Enable and open Desktop 2 if prompted.
    Windows may ask for your current Windows sign-in.
 4. In Desktop 2, double-click MultiSeat - Bee Swarm. If you chose another
-   Windows user, sign in as that user in the launcher. Use Get or Browse
-   here for any apps missing from that account.
+   Windows user, sign in as that user in the launcher. Use Get, Browse
+   or Use setup ZIP for apps missing from that account. The ZIP must
+   be readable by that user.
 5. Choose Launch both apps. Check your Roblox login. Once Bee Swarm
    loads, press Start in Revolution. Close any idle copy on Desktop 1 first.
+   When launching both, MultiSeat waits for a visible Roblox window.
+   If Roblox takes longer, choose Check again, then Launch Revolution.
 
 Roblox setup stays in %LOCALAPPDATA%\MultiSeat\Installers and can be
 reused for 24 hours. Revolution is installed in a separate folder under
