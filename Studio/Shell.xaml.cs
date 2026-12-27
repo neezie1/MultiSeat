@@ -439,6 +439,7 @@ public partial class Shell:Window {
             dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true)!)!;
             dynamic entry=shell.CreateShortcut(link);
             entry.TargetPath=AppUpdates.StablePath;
+            entry.IconLocation=AppUpdates.StablePath+",0";
             entry.WorkingDirectory=Path.GetDirectoryName(AppUpdates.StablePath)!;
             entry.Save();
             Alert("Shortcut created. Open MultiSeat on Desktop 2 to see your installed apps.");

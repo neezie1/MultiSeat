@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.IO;
 using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows;
@@ -21,8 +22,11 @@ public partial class Shell {
         internal int Count;
         internal Target? Window;
     }
-    static Dictionary<string,Usage> SnapshotApps(int id){
-        var groups=new Dictionary<string,Usage>();
+    static Dictionary<string,Usage> SnapshotApps(int id,string[]? selected=null){
+        var groups=new Dictionary<string,Usage>(CleanupInventory.Compare);
+        var custom=(selected??[]).Where(k=>k.StartsWith(CleanupInventory.Prefix,StringComparison.Ordinal))
+            .ToHashSet(CleanupInventory.Compare);
+        var stems=custom.Select(k=>Path.GetFileNameWithoutExtension(k[CleanupInventory.Prefix.Length..])).ToHashSet(CleanupInventory.Compare);
         using var identity=WindowsIdentity.GetCurrent();
         if(identity.User is not {} user||id<=0)return groups;
         foreach(var p in Process.GetProcesses()){
@@ -30,12 +34,17 @@ public partial class Shell {
                 if(p.SessionId!=id)continue;
                 string name=p.ProcessName;
                 var optional=CleanupInventory.RunningLabel(p);
+                // Only inspect paths for explicitly selected candidates in the local child.
+                if(optional==null&&custom.Count!=0&&id==Program.Session&&
+                   stems.Contains(name)&&
+                   p.MainWindowHandle!=0&&MacroGuard.SameUser(p.Id,user)&&
+                   CleanupInventory.LiveKey(p) is {} key&&custom.Contains(key))optional=key;
                 string label=optional??(name.ToLowerInvariant() switch {
                     "robloxplayerbeta"=>"Roblox","revolutionmacro"=>"Revolution",
                     "multiseat"=>"MultiSeat","explorer"=>"Windows Explorer",
                     _=>"Windows and other processes"
                 });
-                long memory=p.PrivateMemorySize64;
+                long memory=selected==null?p.PrivateMemorySize64:0;
                 if(!groups.TryGetValue(label,out var usage))groups[label]=usage=new Usage();
                 usage.Bytes+=memory;usage.Count++;
                 if(optional!=null&&usage.Window==null&&id==Program.Session&&p.MainWindowHandle!=0&&
@@ -53,14 +62,17 @@ public partial class Shell {
             "No close request was sent. Refresh to check this window.");
     }
     bool RequestOptionalClose(Target target,string label){
-        if(!production||!remote||!Program.Remote||OptionalApp(target.Name)!=label)return false;
+        if(!production||!remote||!Program.Remote||!CleanupInventory.Choice(label))return false;
+        bool custom=label.StartsWith(CleanupInventory.Prefix,StringComparison.Ordinal);
+        if(custom&&(!ActiveMacro()||!LoadCleanup().Contains(label,CleanupInventory.Compare)))return false;
         try{
             using var p=Process.GetProcessById(target.Pid);
             using var identity=WindowsIdentity.GetCurrent();
             if(identity.User is not {} user||p.StartTime.ToFileTimeUtc()!=target.Start||
-                p.ProcessName!=target.Name||p.MainWindowHandle==0||CleanupInventory.RunningLabel(p)!=label||
-                !MayCloseApp(remote&&Program.Remote,p.SessionId,Program.Session,MacroGuard.SameUser(p.Id,user),p.ProcessName)||
-                !p.CloseMainWindow())return false;
+                p.ProcessName!=target.Name||p.MainWindowHandle==0||p.SessionId!=Program.Session||
+                !MacroGuard.SameUser(p.Id,user)||!CleanupInventory.Compare.Equals(CleanupInventory.LiveKey(p),label))return false;
+            if(custom?!ActiveMacro():!MayCloseApp(remote&&Program.Remote,p.SessionId,Program.Session,true,p.ProcessName))return false;
+            if(!p.CloseMainWindow())return false;
             return true;
         }catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
                or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException){

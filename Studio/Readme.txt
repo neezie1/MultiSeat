@@ -1,4 +1,4 @@
-MultiSeat 1.11.10 beta  |  Bee Swarm Simulator  |  Windows x64
+MultiSeat 1.11.11 beta  |  Bee Swarm Simulator  |  Windows x64
 
 Start here
 
@@ -89,10 +89,14 @@ Both apply on your next connection. Use the standard viewer if you
 prefer full-size startup. Performance depends on your PC and workload.
 
 In Settings > Viewer > Close apps in Macro mode, choose optional apps
-and save the selection. Nothing is selected by default. The picker
-checks supported apps installed or running under your account. For a
-portable app, open it and select Scan again. Saved choices that are
-no longer detected stay separate. Remove missing clears only those choices. When launching
+and save the selection. Nothing is selected by default. Each PC checks
+its own Start menu, registered apps and running programs for your account.
+Search by name, use Running or Selected to narrow the list, or choose Browse
+for a portable Windows desktop app. Some Store apps and background-only
+tools have no accessible desktop executable or main window.
+Selections stay local to your Windows profile. If an app moves after an
+update, scan again and select its new location. Remove missing clears
+unavailable selections. When launching
 Roblox or Revolution in a connected Macro mode viewer, check the open windows
 in the launch confirmation. Save work before confirming. You can also
 choose Clean up now inside Desktop 2 on the Launch apps page or under

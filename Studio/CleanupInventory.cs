@@ -10,9 +10,8 @@ using Microsoft.Win32;
 
 namespace Studio;
 
-// Only these names may participate in cleanup. Evidence from disk is never
-// used as a launch command or as permission to close a process.
-internal static class CleanupInventory {
+// Legacy labels and install locations remain available for existing selections.
+internal static partial class CleanupInventory {
     sealed record App(string Label,string Process,string Folder,string? Package=null);
     static readonly App[] Catalog=[
         new("Spotify","spotify","Spotify","SpotifyAB.SpotifyMusic_zpdnekdrzrea0"),
@@ -122,17 +121,8 @@ internal static class CleanupInventory {
             }
         }catch(Exception){}
     }
-    internal static string[] Scan(){
+    static string[] ScanInstalled(){
         var found=new HashSet<string>();
-        using var identity=WindowsIdentity.GetCurrent();
-        if(identity.User is {} user){
-            foreach(var p in Process.GetProcesses()){
-                using(p)try{
-                    if(Label(p.ProcessName)==null||p.SessionId<=0||!MacroGuard.SameUser(p.Id,user))continue;
-                    if(RunningLabel(p) is {} label)found.Add(label);
-                }catch(Exception){}
-            }
-        }
         var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         SearchFolders(found,[local,Path.Combine(local,"Programs"),Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             Environment.GetEnvironmentVariable("ProgramW6432")??Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),

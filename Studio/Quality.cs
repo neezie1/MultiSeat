@@ -252,6 +252,28 @@ public partial class Shell{
                     ["Windows"]=new Usage{Window=new Target(2,2,"explorer")}
                 };
                 if(!MatchingWindows(["Steam","Spotify","Discord","Windows"],windows).SequenceEqual(new[]{"Spotify"}))return false;
+                const string firstApp=@"exe|D:\Portable\One\Sketch.exe",otherApp=@"exe|E:\Programs\Two\Sketch.exe";
+                if(!CanClean([firstApp],[firstApp],firstApp)||CanClean([firstApp],[otherApp],firstApp)||
+                   SafeChoices([firstApp,otherApp]).Length!=2||!CleanupNotice([firstApp]).Contains("Sketch.exe"))return false;
+                foreach(string invalid in new[]{@"exe|\\server\share\App.exe",@"exe|C:\Windows\System32\cmd.exe",
+                    @"exe|C:\Tools\..\app.exe",@"exe|C:\Apps\RobloxPlayerBeta.exe",@"exe|D:\User\RevolutionMacro.exe",
+                    @"exe|C:\Apps\MultiSeat.exe",@"exe|E:\Tools\foo.dll",@"exe|C:\Bin\MsMpEng.exe",@"exe|C:\Tools\app.exe -arg"})
+                    if(SafeChoices([firstApp,invalid]).Length!=0)return false;
+                sampleCleanup=[firstApp,otherApp,"Steam"];
+                Click("Choose apps");
+                var query=Children(Panel).OfType<TextBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Search apps");
+                var mode=Children(Panel).OfType<ComboBox>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Filter apps");
+                query.Text="sketch";
+                var matching=Children(Panel).OfType<CheckBox>().Where(b=>b.ToolTip is string p&&p.EndsWith("Sketch.exe")).ToArray();
+                if(matching.Length!=2)return false;
+                matching.Single(b=>b.ToolTip as string==firstApp[4..]).IsChecked=true;
+                query.Clear();mode.SelectedIndex=1;
+                if(!Children(Panel).OfType<CheckBox>().Any(b=>b.Content as string=="Steam"))return false;
+                mode.SelectedIndex=2;
+                if(Children(Panel).OfType<CheckBox>().Single(b=>b.ToolTip as string==firstApp[4..]).IsChecked!=true)return false;
+                Click("Save selection");
+                if(!LoadCleanup().SequenceEqual(new[]{firstApp})||LaunchCleanup().Length!=0)return false;
+                Click("Choose apps");Click("Clear selection");Click("Save selection");
                 sampleCleanup=[];
                 Click("Choose apps");
                 if(ButtonFor("Save selection").IsEnabled)return false;

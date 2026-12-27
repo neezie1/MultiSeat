@@ -18,5 +18,10 @@ try {
         }
         & wix build Installer.wxs -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext -d "License=$PSScriptRoot\License.rtf" -d "Mark=$PSScriptRoot\Mark.ico" -d "Files=$PSScriptRoot\output" -pdbtype none -o MultiSeat.msi
         if($LASTEXITCODE){throw "Installer build failed."}
+        [xml]$authoring=Get-Content -LiteralPath Installer.wxs -Raw
+        if($authoring.SelectNodes("//*[local-name()='Shortcut' and @Icon='MultiSeat.ico']").Count -ne 3 -or
+           $authoring.SelectNodes("//*[local-name()='Property' and @Id='ARPPRODUCTICON' and @Value='MultiSeat.ico']").Count -ne 1){
+            throw "Check the Start menu, Desktop and Installed Apps icons."
+        }
     }else{Write-Output "Optional MSI build needs WiX 5.0.2 on PATH."}
 } finally {Pop-Location}
